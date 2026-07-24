@@ -1,39 +1,65 @@
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
-
+#include <windows.h>
+#define GLFW_EXPOSE_NATIVE_WIN32
+#include <GLFW/glfw3native.h>
+#include <shaderclass.h>
 #include <iostream>
+
+// TODO: do as resize?
 
 void framebuffer_size_callback(GLFWwindow *window, int width, int height);
 void processInput(GLFWwindow *window);
 
-// settings
-const unsigned int SCR_WIDTH = 800;
-const unsigned int SCR_HEIGHT = 600;
+#define IDM_1 1001
+#define IDM_2 1002
+#define IDM_3 1003
+#define IDM_4 1004
+WNDPROC g_prevWndProc;
 
-const char *vertexShaderSource = "#version 330 core\n"
-                                 "layout (location = 0) in vec3 aPos;\n"
-                                 "void main()\n"
-                                 "{\n"
-                                 "   gl_Position = vec4(aPos.x, aPos.y, aPos.z, 1.0);\n"
-                                 "}\0";
-const char *fragmentShaderSource = "#version 330 core\n"
-                                   "out vec4 FragColor;\n"
-                                   "void main()\n"
-                                   "{\n"
-                                   "   FragColor = vec4(1.0f, 0.5f, 0.2f, 1.0f);\n"
-                                   "}\n\0";
+LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
+{
+     if (msg == WM_COMMAND)
+     {
+          switch (LOWORD(wParam))
+          {
+          case IDM_1:
+               break;
+          case IDM_2:
+               break;
+          }
+     }
+     return CallWindowProc(g_prevWndProc, hwnd, msg, wParam, lParam);
+}
+
+void attachMenu(HWND hwnd)
+{
+     HMENU menubar = CreateMenu();
+     HMENU subMenu = CreatePopupMenu();
+
+     AppendMenuW(menubar, MF_POPUP, IDM_1, L"Fog");
+     AppendMenuW(menubar, MF_POPUP, IDM_1, L"Ambient Occlusion");
+     AppendMenuW(menubar, MF_POPUP, (UINT_PTR)subMenu, L"Post-Processing");
+     AppendMenuW(subMenu, MF_STRING, IDM_2, L"Vignette");
+     AppendMenuW(subMenu, MF_STRING, IDM_3, L"Darkness Effects");
+     AppendMenuW(subMenu, MF_STRING, IDM_3, L"Bloom");
+     AppendMenuW(subMenu, MF_STRING, IDM_3, L"Chromatic Aberration");
+
+     SetMenu(hwnd, menubar);
+
+     // Subclass to receive WM_COMMAND
+     g_prevWndProc = (WNDPROC)SetWindowLongPtr(hwnd, GWLP_WNDPROC, (LONG_PTR)WndProc);
+}
 
 int main()
 {
-     // glfw: initialize and configure
-     // ------------------------------
      glfwInit();
      glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
      glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 6);
      glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
 
      // glfw window creation
-     GLFWwindow *window = glfwCreateWindow(SCR_WIDTH, SCR_HEIGHT, "OpenGL", NULL, NULL);
+     GLFWwindow *window = glfwCreateWindow(1200, 1000, "OpenGL", NULL, NULL);
      if (window == NULL)
      {
           std::cout << "Failed to create GLFW window" << std::endl;
@@ -50,54 +76,13 @@ int main()
           return -1;
      }
 
-     // TODO: dearimgui?? native-menu-bar? Hmenu?
+     // menu
+     HWND hwnd = glfwGetWin32Window(window);
+     attachMenu(hwnd);
 
-     // build and compile our shader program
-     // ------------------------------------
-     // vertex shader
-     unsigned int vertexShader = glCreateShader(GL_VERTEX_SHADER);
-     glShaderSource(vertexShader, 1, &vertexShaderSource, NULL);
-     glCompileShader(vertexShader);
-     // check for shader compile errors
-     int success;
-     char infoLog[512];
-     glGetShaderiv(vertexShader, GL_COMPILE_STATUS, &success);
-     if (!success)
-     {
-          glGetShaderInfoLog(vertexShader, 512, NULL, infoLog);
-          std::cout << "ERROR::SHADER::VERTEX::COMPILATION_FAILED\n"
-                    << infoLog << std::endl;
-     }
-     // fragment shader
-     unsigned int fragmentShader = glCreateShader(GL_FRAGMENT_SHADER);
-     glShaderSource(fragmentShader, 1, &fragmentShaderSource, NULL);
-     glCompileShader(fragmentShader);
-     // check for shader compile errors
-     glGetShaderiv(fragmentShader, GL_COMPILE_STATUS, &success);
-     if (!success)
-     {
-          glGetShaderInfoLog(fragmentShader, 512, NULL, infoLog);
-          std::cout << "ERROR::SHADER::FRAGMENT::COMPILATION_FAILED\n"
-                    << infoLog << std::endl;
-     }
-     // link shaders
-     unsigned int shaderProgram = glCreateProgram();
-     glAttachShader(shaderProgram, vertexShader);
-     glAttachShader(shaderProgram, fragmentShader);
-     glLinkProgram(shaderProgram);
-     // check for linking errors
-     glGetProgramiv(shaderProgram, GL_LINK_STATUS, &success);
-     if (!success)
-     {
-          glGetProgramInfoLog(shaderProgram, 512, NULL, infoLog);
-          std::cout << "ERROR::SHADER::PROGRAM::LINKING_FAILED\n"
-                    << infoLog << std::endl;
-     }
-     glDeleteShader(vertexShader);
-     glDeleteShader(fragmentShader);
+     Shader ourShader("shaders/vert.glsl", "shaders/frag.glsl");
 
      // set up vertex data (and buffer(s)) and configure vertex attributes
-     // ------------------------------------------------------------------
      float vertices[] = {
          0.5f, 0.5f, 0.0f,   // top right
          0.5f, -0.5f, 0.0f,  // bottom right
@@ -133,58 +118,44 @@ int main()
      // VAOs requires a call to glBindVertexArray anyways so we generally don't unbind VAOs (nor VBOs) when it's not directly necessary.
      glBindVertexArray(0);
 
-     // uncomment this call to draw in wireframe polygons.
-     // glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
+     // wireframe
+     glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
 
      // render loop
-     // -----------
      while (!glfwWindowShouldClose(window))
      {
           // input
-          // -----
           processInput(window);
 
           // render
-          // ------
           glClearColor(0.2f, 0.3f, 0.3f, 1.0f);
           glClear(GL_COLOR_BUFFER_BIT);
 
-          glUseProgram(shaderProgram);
+          ourShader.use();
           glBindVertexArray(VAO);
           glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0);
           // glBindVertexArray(0);
 
           // glfw: swap buffers and poll IO events (keys pressed/released, mouse moved etc.)
-          // -------------------------------------------------------------------------------
           glfwSwapBuffers(window);
           glfwPollEvents();
      }
 
-     // optional: de-allocate all resources once they've outlived their purpose:
-     // ------------------------------------------------------------------------
      glDeleteVertexArrays(1, &VAO);
      glDeleteBuffers(1, &VBO);
-     glDeleteProgram(shaderProgram);
 
-     // glfw: terminate, clearing all previously allocated GLFW resources.
-     // ------------------------------------------------------------------
      glfwTerminate();
      return 0;
 }
 
-// process all input: query GLFW whether relevant keys are pressed/released this frame and react accordingly
-// ---------------------------------------------------------------------------------------------------------
+// process all input
 void processInput(GLFWwindow *window)
 {
      if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS)
           glfwSetWindowShouldClose(window, true);
 }
 
-// glfw: whenever the window size changed (by OS or user resize) this callback function executes
-// ---------------------------------------------------------------------------------------------
 void framebuffer_size_callback(GLFWwindow *window, int width, int height)
 {
-     // make sure the viewport matches the new window dimensions; note that width and
-     // height will be significantly larger than specified on retina displays.
      glViewport(0, 0, width, height);
 }
