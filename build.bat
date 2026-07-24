@@ -45,8 +45,6 @@ echo Compiling...
     -static-libgcc -static-libstdc++ ^
     -o "%OUT%" 2>&1
 
-::type "%PROJ%temp\build_log.txt"
-
 if errorlevel 1 (
     echo.
     echo BUILD FAILED.
