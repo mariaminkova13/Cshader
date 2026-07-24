@@ -19,35 +19,96 @@
 // TODO: do as resize?
 // TODO fix stretching
 
-void framebuffer_size_callback(GLFWwindow *window, int width, int height);
 void processInput(GLFWwindow *window);
 
 #define IDM_1 1001
 #define IDM_2 1002
 #define IDM_3 1003
 #define IDM_4 1004
+#define IDM_wireframe 1005
 WNDPROC g_prevWndProc;
 
-LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
+const float sensitivity = 0.1f;
+bool firstMouse = true;
+float lastX, lastY, yaw, pitch;
+float deltaTime = 0.0f; // Time between current frame and last frame
+float lastFrame = 0.0f; // Time of last frame
+
+LRESULT CALLBACK
+WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
      if (msg == WM_COMMAND)
      {
           switch (LOWORD(wParam))
           {
-          case IDM_1:
-               break;
-          case IDM_2:
+          case IDM_wireframe:
+               GLint mode[2];
+               glGetIntegerv(GL_POLYGON_MODE, mode);
+               if (mode[0] == GL_LINE)
+                    glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+               else
+                    glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
                break;
           }
      }
      return CallWindowProc(g_prevWndProc, hwnd, msg, wParam, lParam);
 }
 
+glm::vec3 cameraPos = glm::vec3(0.0f, 0.0f, 3.0f);
+glm::vec3 cameraFront = glm::vec3(0.0f, 0.0f, -1.0f);
+glm::vec3 cameraUp = glm::vec3(0.0f, 1.0f, 0.0f);
+
+glm::vec3 up = glm::vec3(0.0f, 1.0f, 0.0f);
+
+void framebuffer_size_callback(GLFWwindow *window, int width, int height)
+{
+     glViewport(0, 0, width, height);
+}
+
+void mouse_callback(GLFWwindow *window, double xpos, double ypos)
+{
+     if (glfwGetInputMode(window, GLFW_CURSOR) != GLFW_CURSOR_DISABLED)
+     {
+          firstMouse = true; // reset so there's no jump when re-locking
+          return;
+     }
+
+     if (firstMouse) // initially set to true
+     {
+          lastX = xpos;
+          lastY = ypos;
+          firstMouse = false;
+     }
+
+     float xoffset = xpos - lastX;
+     float yoffset = lastY - ypos; // reversed since y-coordinates range from bottom to top
+     lastX = xpos;
+     lastY = ypos;
+
+     xoffset *= sensitivity;
+     yoffset *= sensitivity;
+
+     yaw += xoffset;
+     pitch += yoffset;
+
+     if (pitch > 89.0f)
+          pitch = 89.0f;
+     if (pitch < -89.0f)
+          pitch = -89.0f;
+
+     glm::vec3 direction;
+     direction.x = cos(glm::radians(yaw)) * cos(glm::radians(pitch));
+     direction.y = sin(glm::radians(pitch));
+     direction.z = sin(glm::radians(yaw)) * cos(glm::radians(pitch));
+     cameraFront = glm::normalize(direction);
+};
+
 void attachMenu(HWND hwnd)
 {
      HMENU menubar = CreateMenu();
      HMENU subMenu = CreatePopupMenu();
 
+     AppendMenuW(menubar, MF_STRING, IDM_wireframe, L"Toggle wireframe");
      AppendMenuW(menubar, MF_POPUP, IDM_1, L"Fog");
      AppendMenuW(menubar, MF_POPUP, (UINT_PTR)subMenu, L"Post-Processing");
      AppendMenuW(subMenu, MF_STRING, IDM_2, L"Vignette");
@@ -94,6 +155,8 @@ int main()
      }
      glfwMakeContextCurrent(window);
      glfwSetFramebufferSizeCallback(window, framebuffer_size_callback);
+     glfwSetCursorPosCallback(window, mouse_callback);
+     glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
 
      // glad: load all OpenGL function pointers
      if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress))
@@ -198,9 +261,6 @@ int main()
      glBindBuffer(GL_ARRAY_BUFFER, 0);
      glBindVertexArray(0);
 
-     // wireframe
-     // glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
-
      // texture
      unsigned int texture1, texture2;
      // texture 1
@@ -271,13 +331,18 @@ int main()
           glBindTexture(GL_TEXTURE_2D, texture2);
 
           ourShader.use();
-
           // glm::ortho(0.0f, 800.0f, 0.0f, 600.0f, 0.1f, 100.0f);
-          glm::mat4 model = glm::mat4(1.0f);
-          model = glm::rotate(model, glm::radians(-55.0f), glm::vec3(1.0f, 0.0f, 0.0f));
           glm::mat4 view = glm::mat4(1.0f);
+          glm::mat4 model = glm::mat4(1.0f);
+          const float radius = 10.0f;
+          float camX = sin(glfwGetTime()) * radius;
+          float camZ = cos(glfwGetTime()) * radius;
+          view = glm::lookAt(cameraPos, cameraPos + cameraFront, cameraUp);
+          ourShader.setMat4("view", view);
+
+          model = glm::rotate(model, glm::radians(-55.0f), glm::vec3(1.0f, 0.0f, 0.0f));
           // note that we're translating the scene in the reverse direction of where we want to move
-          view = glm::translate(view, glm::vec3(0.0f, 0.0f, -3.0f));
+          // view = glm::translate(view, glm::vec3(0.0f, 0.0f, -3.0f));
           glm::mat4 projection;
           projection = glm::perspective(glm::radians(45.0f), 800.0f / 600.0f, 0.1f, 100.0f);
 
@@ -287,6 +352,13 @@ int main()
           glUniformMatrix4fv(viewLoc, 1, GL_FALSE, glm::value_ptr(view));
           int projectionLoc = glGetUniformLocation(ourShader.ID, "projection");
           glUniformMatrix4fv(projectionLoc, 1, GL_FALSE, glm::value_ptr(projection));
+
+          // camera tilt
+          yaw = -90.0f;
+          glm::vec3 direction;
+          direction.x = cos(glm::radians(yaw)) * cos(glm::radians(pitch));
+          direction.y = sin(glm::radians(pitch));
+          direction.z = sin(glm::radians(yaw)) * cos(glm::radians(pitch));
 
           glBindVertexArray(VAO);
           for (unsigned int i = 0; i < 10; i++)
@@ -300,6 +372,10 @@ int main()
                glDrawArrays(GL_TRIANGLES, 0, 36);
           }
           // glBindVertexArray(0);
+
+          float currentFrame = glfwGetTime();
+          deltaTime = currentFrame - lastFrame;
+          lastFrame = currentFrame;
 
           // glfw: swap buffers and poll IO events (keys pressed/released, mouse moved etc.)
           glfwSwapBuffers(window);
@@ -317,11 +393,22 @@ int main()
 // process all input
 void processInput(GLFWwindow *window)
 {
-     if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS)
-          glfwSetWindowShouldClose(window, true);
-}
+     static bool escWasPressed = false;
+     bool escIsPressed = glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS;
+     if (escIsPressed && !escWasPressed)
+     {
+          bool locked = glfwGetInputMode(window, GLFW_CURSOR) == GLFW_CURSOR_DISABLED;
+          glfwSetInputMode(window, GLFW_CURSOR, locked ? GLFW_CURSOR_NORMAL : GLFW_CURSOR_DISABLED);
+     }
+     escWasPressed = escIsPressed;
 
-void framebuffer_size_callback(GLFWwindow *window, int width, int height)
-{
-     glViewport(0, 0, width, height);
+     float cameraSpeed = 2.5f * deltaTime;
+     if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS)
+          cameraPos += cameraSpeed * cameraFront;
+     if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS)
+          cameraPos -= cameraSpeed * cameraFront;
+     if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS)
+          cameraPos -= glm::normalize(glm::cross(cameraFront, cameraUp)) * cameraSpeed;
+     if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS)
+          cameraPos += glm::normalize(glm::cross(cameraFront, cameraUp)) * cameraSpeed;
 }
