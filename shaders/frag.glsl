@@ -11,8 +11,8 @@ void main()
     float luminance = (ourColor.x * 0.299) + (ourColor.y * 0.587) + (ourColor.z * 0.114);
     float luminanceSimple = (ourColor.x + ourColor.y + ourColor.z) / 3.0;
 
-//     FragColor = vec4(luminance, luminance, luminance, 1.0);
-//     FragColor = vec4(luminanceSimple, luminanceSimple, luminanceSimple, 1.0);
+    FragColor = vec4(luminance, luminance, luminance, 1.0);
+    FragColor = vec4(luminanceSimple, luminanceSimple, luminanceSimple, 1.0);
      vec4 blendedTextures = mix(texture(texture1, TexCoord), texture(texture2, TexCoord), 0.2);
     FragColor = mix(blendedTextures, vec4(ourColor, 1.0), 0.2);
 };

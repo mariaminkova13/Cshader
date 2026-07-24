@@ -2,3 +2,4 @@ include
 bin
 *.jpg
 *.png
+/glad.c
