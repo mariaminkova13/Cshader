@@ -1,2 +1,4 @@
 include
 bin
+*.jpg
+*.png
