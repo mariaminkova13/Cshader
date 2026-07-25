@@ -1,6 +1,9 @@
-#include <glad/glad.h>
-#include <GLFW/glfw3.h>
 #include <iostream>
+#include <string>
+#include <fstream>
+
+#include <glad.h>
+#include <GLFW/glfw3.h>
 
 // #include <windows.h>
 #define GLFW_EXPOSE_NATIVE_WIN32
@@ -33,6 +36,26 @@ bool firstMouse = true;
 float lastX, lastY, yaw, pitch;
 float deltaTime = 0.0f; // Time between current frame and last frame
 float lastFrame = 0.0f; // Time of last frame
+
+// exepath
+std::string getExecutableDir()
+{
+     char path[MAX_PATH];
+     DWORD length = GetModuleFileNameA(NULL, path, MAX_PATH);
+     if (length == 0 || length == MAX_PATH)
+     {
+          throw std::runtime_error("Failed to get executable path.");
+     }
+
+     std::string exePath(path);
+     size_t pos = exePath.find_last_of("\\/");
+     if (pos != std::string::npos)
+     {
+          return exePath.substr(0, pos);
+     }
+     return exePath; // fallback
+}
+std::string exeDir = getExecutableDir();
 
 LRESULT CALLBACK
 WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
@@ -171,7 +194,7 @@ int main()
 
      glEnable(GL_DEPTH_TEST);
 
-     Shader ourShader("shaders/vert.glsl", "shaders/frag.glsl");
+     Shader ourShader((exeDir + "/shaders/vert.glsl").c_str(), (exeDir + "/shaders/frag.glsl").c_str());
 
      // set up vertex data (and buffer(s)) and configure vertex attributes
      float vertices[] = {
@@ -277,7 +300,7 @@ int main()
      int width, height, nrChannels;
      stbi_set_flip_vertically_on_load(true); // tell stb_image.h to flip loaded texture's on the y-axis.
      // The FileSystem::getPath(...) is part of the GitHub repository so we can find files on any IDE/platform; replace it with your own image path.
-     unsigned char *data = stbi_load("container.jpg", &width, &height, &nrChannels, 0);
+     unsigned char *data = stbi_load((exeDir + "/textures/container.jpg").c_str(), &width, &height, &nrChannels, 0);
      if (data)
      {
           glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, width, height, 0, GL_RGB, GL_UNSIGNED_BYTE, data);
@@ -299,7 +322,7 @@ int main()
      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
      // load image, create texture and generate mipmaps
-     data = stbi_load("awesomeface.png", &width, &height, &nrChannels, 0);
+     data = stbi_load((exeDir + "/textures/awesomeface.png").c_str(), &width, &height, &nrChannels, 0);
      if (data)
      {
           glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, data);

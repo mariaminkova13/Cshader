@@ -1,5 +1,4 @@
-include
+include/glm
 bin
-*.jpg
-*.png
-/glad.c
+textures
+glad.c

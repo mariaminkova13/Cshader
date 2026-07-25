@@ -23,7 +23,7 @@ if not exist "%GPP%" (
 if not exist "%PROJ%glad.c" (
     echo ERROR: glad.c not found.
     echo Download from https://glad.dav1d.de ^(OpenGL 3.3 Core^)
-    echo Place glad.c here and include\glad\glad.h + include\KHR\khrplatform.h
+    echo Place glad.c here and include\glad.h + include\khrplatform.h
     pause & exit /b 1
 )
 
@@ -40,6 +40,7 @@ echo Compiling...
 "%GPP%" "%PROJ%main.cpp" "%PROJ%glad.c" ^
     -I"%INC%" ^
     -I"%PROJ%include" ^
+    -I"%PROJ%importLocal" ^
     -L"%LIB%" ^
     -lglfw3 -lopengl32 -lgdi32 -luser32 -lshell32 ^
     -static-libgcc -static-libstdc++ ^
@@ -54,6 +55,17 @@ if errorlevel 1 (
     echo Copying DLLs...
     copy /y "C:\msys64\ucrt64\bin\glfw3.dll" "%PROJ%bin\" >nul
     copy /y "C:\msys64\ucrt64\bin\libwinpthread-1.dll" "%PROJ%bin\" >nul
+
+    echo Copying Assets...
+    if not exist "%PROJ%bin\textures" (
+        mkdir "%PROJ%bin\textures
+    )
+    copy /y "textures" "%PROJ%bin\textures" >nul
+    
+    if not exist "%PROJ%bin\shaders" (
+        mkdir "%PROJ%bin\shaders
+    )
+    copy /y "shaders" "%PROJ%bin\shaders" >nul
 )
 
 pause
