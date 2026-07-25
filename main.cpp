@@ -423,10 +423,13 @@ int main()
      lightingShader.setInt("texture2", 1);
 
      glm::vec3 lightColor(0.8f, 0.75f, 0.663f);
-     lightingShader.setVec3("objectColor", 0.5f, 0.5f, 0.5f);
+     lightingShader.setVec3("objectColor", 0.3f, 0.3f, 0.3f);
      lightingShader.setVec3("ambientColor", 0.0f, 0.0f, 1.0f);
      lightingShader.setVec3("lightColor", lightColor);
-     lightingShader.setVec3("lightPos", lightPos);
+     lightingShader.setVec3("light.position", lightPos);
+     lightingShader.setFloat("light.constant", 1.0f);
+     lightingShader.setFloat("light.linear", 0.09f);
+     lightingShader.setFloat("light.quadratic", 0.032f);
 
      lightCubeShader.use();
      lightCubeShader.setVec3("lightColor", lightColor);
