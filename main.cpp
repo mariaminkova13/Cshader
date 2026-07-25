@@ -35,6 +35,7 @@ void processInput(GLFWwindow *window);
 #define IDM_bloom 1003
 #define IDM_3 1004
 #define IDM_4 1005
+#define IDM_lighting 1006
 
 WNDPROC g_prevWndProc;
 
@@ -186,11 +187,12 @@ WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
           case IDM_fog:
           case IDM_bloom:
           case IDM_vig:
+          case IDM_lighting:
           {
                wchar_t menuText[256] = L"Settings";
                findMenuText(GetMenu(hwnd), id, menuText, 256);
                wchar_t title[256];
-               swprintf(title, 256, L"%ls Settings...", menuText);
+               swprintf(title, 256, L"%ls settings...", menuText);
                settingDialog(hInstance, title);
                break;
           }
@@ -210,6 +212,7 @@ void attachMenu(HWND hwnd)
      HMENU subMenu = CreatePopupMenu();
 
      AppendMenuW(menubar, MF_STRING, IDM_wireframe, L"Toggle wireframe");
+     AppendMenuW(menubar, MF_STRING, IDM_lighting, L"Lighting");
      AppendMenuW(menubar, MF_POPUP, IDM_fog, L"Fog");
      AppendMenuW(menubar, MF_POPUP, (UINT_PTR)subMenu, L"Post-Processing");
      AppendMenuW(subMenu, MF_STRING, IDM_vig, L"Vignette");
@@ -275,57 +278,41 @@ int main()
      glEnable(GL_DEPTH_TEST);
 
      Shader ourShader((exeDir + "/shaders/vert.glsl").c_str(), (exeDir + "/shaders/frag.glsl").c_str());
+     Shader lightCubeShader((exeDir + "/shaders/vert.glsl").c_str(), (exeDir + "/shaders/lightSource-frag.glsl").c_str());
 
-     // set up vertex data (and buffer(s)) and configure vertex attributes
      float vertices[] = {
-         -0.5f, -0.5f, -0.5f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f,
-         0.5f, -0.5f, -0.5f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f,
-         0.5f, 0.5f, -0.5f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f,
-         0.5f, 0.5f, -0.5f, 1.0f, 0.0f, 0.0f, 1.0f, 1.0f,
-         -0.5f, 0.5f, -0.5f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f,
-         -0.5f, -0.5f, -0.5f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f,
+         -0.5f, -0.5f, -0.5f,
+         0.5f, -0.5f, -0.5f,
+         0.5f, 0.5f, -0.5f,
+         -0.5f, 0.5f, -0.5f,
+         -0.5f, -0.5f, 0.5f,
+         0.5f, -0.5f, 0.5f,
+         0.5f, 0.5f, 0.5f,
+         -0.5f, 0.5f, 0.5f,
+        };
 
-         -0.5f, -0.5f, 0.5f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f,
-         0.5f, -0.5f, 0.5f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f,
-         0.5f, 0.5f, 0.5f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f,
-         0.5f, 0.5f, 0.5f, 1.0f, 0.0f, 0.0f, 1.0f, 1.0f,
-         -0.5f, 0.5f, 0.5f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f,
-         -0.5f, -0.5f, 0.5f, 0.0f, 0.0f, 1.0f, .0f, 0.0f,
-
-         -0.5f, 0.5f, 0.5f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f,
-         -0.5f, 0.5f, -0.5f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f,
-         -0.5f, -0.5f, -0.5f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f,
-         -0.5f, -0.5f, -0.5f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f,
-         -0.5f, -0.5f, 0.5f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f,
-         -0.5f, 0.5f, 0.5f, 0.0f, 0.0f, 1.0f, 1.0f, 0.0f,
-
-         0.5f, 0.5f, 0.5f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f,
-         0.5f, 0.5f, -0.5f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f,
-         0.5f, -0.5f, -0.5f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f,
-         0.5f, -0.5f, -0.5f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f,
-         0.5f, -0.5f, 0.5f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f,
-         0.5f, 0.5f, 0.5f, 0.0f, 0.0f, 1.0f, 1.0f, 0.0f,
-
-         -0.5f, -0.5f, -0.5f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f,
-         0.5f, -0.5f, -0.5f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f,
-         0.5f, -0.5f, 0.5f, 0.0f, 0.0f, 1.0f, 1.0f, 0.0f,
-         0.5f, -0.5f, 0.5f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f,
-         -0.5f, -0.5f, 0.5f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f,
-         -0.5f, -0.5f, -0.5f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f,
-
-         -0.5f, 0.5f, -0.5f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f,
-         0.5f, 0.5f, -0.5f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f,
-         0.5f, 0.5f, 0.5f, 0.0f, 0.0f, 1.0f, 1.0f, 0.0f,
-         0.5f, 0.5f, 0.5f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f,
-         -0.5f, 0.5f, 0.5f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f,
-         -0.5f, 0.5f, -0.5f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f};
      unsigned int indices[] = {
-         //     0, 1, 3, // first triangle
-         //     1, 2, 3  // second triangle
+          0, 1, 2,
+          2, 3, 0,
+
+          4, 5, 6,
+          6, 7, 4,
+
+          7, 3, 0,
+          0, 4, 7, 
+
+          6, 2, 1, 
+          1, 5, 6,
+
+          0, 1, 5,
+          5, 4, 0,
+
+          3, 2, 6, 
+          6, 7, 3
      };
 
      glm::vec3 cubePositions[] = {
-         glm::vec3(0.0f, 0.0f, 0.0f),
+         glm::vec3(0.0f, 0.0f, -2.0f),
          glm::vec3(2.0f, 5.0f, -15.0f),
          glm::vec3(-1.5f, -2.2f, -2.5f),
          glm::vec3(-3.8f, -2.0f, -12.3f),
@@ -336,30 +323,29 @@ int main()
          glm::vec3(1.5f, 0.2f, -1.5f),
          glm::vec3(-1.3f, 1.0f, -1.5f)};
 
-     unsigned int VBO, VAO, EBO;
-     glGenVertexArrays(1, &VAO);
+     unsigned int VBO, cubeVAO, EBO;
+     glGenVertexArrays(1, &cubeVAO);
      glGenBuffers(1, &VBO);
      glGenBuffers(1, &EBO);
 
-     glBindVertexArray(VAO);
-
+     // upload vertex + index data
      glBindBuffer(GL_ARRAY_BUFFER, VBO);
      glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_STATIC_DRAW);
 
+     // cubeVAO
+     glBindVertexArray(cubeVAO);
      glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
      glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(indices), indices, GL_STATIC_DRAW);
-
-     // pos attrib
-     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void *)0);
+     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)0);
      glEnableVertexAttribArray(0);
 
-     // color attribute
-     glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void *)(3 * sizeof(float)));
-     glEnableVertexAttribArray(1);
-
-     // texture coord attrib
-     glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void *)(6 * sizeof(float)));
-     glEnableVertexAttribArray(2);
+     // lightCubeVAO — same VBO, same position attrib
+     unsigned int lightCubeVAO;
+     glGenVertexArrays(1, &lightCubeVAO);
+     glBindVertexArray(lightCubeVAO);
+     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)0);
+     glEnableVertexAttribArray(0);
+     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
 
      glBindBuffer(GL_ARRAY_BUFFER, 0);
      glBindVertexArray(0);
@@ -378,8 +364,7 @@ int main()
      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
      // load image, create texture and generate mipmaps
      int width, height, nrChannels;
-     stbi_set_flip_vertically_on_load(true); // tell stb_image.h to flip loaded texture's on the y-axis.
-     // The FileSystem::getPath(...) is part of the GitHub repository so we can find files on any IDE/platform; replace it with your own image path.
+     stbi_set_flip_vertically_on_load(true);
      unsigned char *data = stbi_load((exeDir + "/textures/container.jpg").c_str(), &width, &height, &nrChannels, 0);
      if (data)
      {
@@ -419,17 +404,10 @@ int main()
      glUniform1i(glGetUniformLocation(ourShader.ID, "texture1"), 0);
      ourShader.setInt("texture2", 1);
 
-     // lighting
+     glm::vec3 lightColor(1.0f, 0.8f, 1.0f);
      ourShader.setVec3("objectColor", 1.0f, 0.5f, 0.31f);
-     ourShader.setVec3("lightColor", 1.0f, 1.0f, 1.0f);
-
-     unsigned int lightVAO;
-     glGenVertexArrays(1, &lightVAO);
-     glBindVertexArray(lightVAO);
-     // we only need to bind to the VBO, the container's VBO's data already contains the data.
-     glBindBuffer(GL_ARRAY_BUFFER, VBO);
-     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)0);
-     glEnableVertexAttribArray(0);
+     ourShader.setVec3("lightColor", lightColor);
+     lightCubeShader.setVec3("lightColor", lightColor);
 
      // render loop
      while (!glfwWindowShouldClose(window))
@@ -462,7 +440,8 @@ int main()
           int projectionLoc = glGetUniformLocation(ourShader.ID, "projection");
           glUniformMatrix4fv(projectionLoc, 1, GL_FALSE, glm::value_ptr(projection));
 
-          glBindVertexArray(VAO);
+          glBindVertexArray(cubeVAO);
+
           for (unsigned int i = 0; i < 10; i++)
           {
                glm::mat4 model = glm::mat4(1.0f);
@@ -471,9 +450,22 @@ int main()
                model = glm::rotate(model, glm::radians(angle), glm::vec3(1.0f, 0.3f, 0.5f));
                ourShader.setMat4("model", model);
 
-               glDrawArrays(GL_TRIANGLES, 0, 36);
+               glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0);
           }
           // glBindVertexArray(0);
+
+          // lighting
+          lightCubeShader.use();
+          lightCubeShader.setVec3("lightColor", lightColor);
+          lightCubeShader.setMat4("projection", projection);
+          lightCubeShader.setMat4("view", view);
+          model = glm::mat4(1.0f);
+          model = glm::translate(model, lightPos);
+          model = glm::scale(model, glm::vec3(0.2f)); // a smaller cube
+          lightCubeShader.setMat4("model", model);
+
+          glBindVertexArray(lightCubeVAO);
+          glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0);
 
           float currentFrame = glfwGetTime();
           deltaTime = currentFrame - lastFrame;
@@ -484,7 +476,9 @@ int main()
           glfwPollEvents();
      }
 
-     glDeleteVertexArrays(1, &VAO);
+     // clean up
+     glDeleteVertexArrays(1, &cubeVAO);
+     glDeleteVertexArrays(1, &lightCubeVAO);
      glDeleteBuffers(1, &VBO);
      glDeleteBuffers(1, &EBO);
 
@@ -502,8 +496,13 @@ void processInput(GLFWwindow *window)
      {
           glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
      }
-     if (mouseState == GLFW_PRESS)
+     if (mouseState == GLFW_PRESS && !locked)
      {
+          double x, y;
+          glfwGetCursorPos(window, &x, &y);
+          lastX = (float)x;
+          lastY = (float)y;
+          firstMouse = false;
           glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
      }
 
