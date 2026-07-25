@@ -434,6 +434,60 @@ int main()
      lightCubeShader.use();
      lightCubeShader.setVec3("lightColor", lightColor);
 
+     // pixelation post-processing
+     Shader screenShader((exeDir + "/shaders/screen-vert.glsl").c_str(), (exeDir + "/shaders/screen-frag.glsl").c_str());
+
+     const int windowWidth = 1200;
+     const int windowHeight = 1000;
+     const int pixelScale = 3; // bigger = blockier pixels
+     const int lowResWidth = windowWidth / pixelScale;
+     const int lowResHeight = windowHeight / pixelScale;
+
+     float quadVertices[] = {
+          // positions   // texCoords
+          -1.0f, 1.0f, 0.0f, 1.0f,
+          -1.0f, -1.0f, 0.0f, 0.0f,
+          1.0f, -1.0f, 1.0f, 0.0f,
+
+          -1.0f, 1.0f, 0.0f, 1.0f,
+          1.0f, -1.0f, 1.0f, 0.0f,
+          1.0f, 1.0f, 1.0f, 1.0f};
+
+     unsigned int quadVAO, quadVBO;
+     glGenVertexArrays(1, &quadVAO);
+     glGenBuffers(1, &quadVBO);
+     glBindVertexArray(quadVAO);
+     glBindBuffer(GL_ARRAY_BUFFER, quadVBO);
+     glBufferData(GL_ARRAY_BUFFER, sizeof(quadVertices), quadVertices, GL_STATIC_DRAW);
+     glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), (void *)0);
+     glEnableVertexAttribArray(0);
+     glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), (void *)(2 * sizeof(float)));
+     glEnableVertexAttribArray(1);
+     glBindVertexArray(0);
+
+     unsigned int pixelFBO, pixelColorTexture, pixelRBO;
+     glGenFramebuffers(1, &pixelFBO);
+     glBindFramebuffer(GL_FRAMEBUFFER, pixelFBO);
+
+     glGenTextures(1, &pixelColorTexture);
+     glBindTexture(GL_TEXTURE_2D, pixelColorTexture);
+     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, lowResWidth, lowResHeight, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
+     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST); // nearest -> blocky upscale
+     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, pixelColorTexture, 0);
+
+     glGenRenderbuffers(1, &pixelRBO);
+     glBindRenderbuffer(GL_RENDERBUFFER, pixelRBO);
+     glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, lowResWidth, lowResHeight);
+     glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, pixelRBO);
+
+     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
+          std::cout << "ERROR: pixelation framebuffer is not complete!" << std::endl;
+     glBindFramebuffer(GL_FRAMEBUFFER, 0);
+
+     screenShader.use();
+     screenShader.setInt("screenTexture", 0);
+
      // render loop
      while (!glfwWindowShouldClose(window))
      {
@@ -443,7 +497,10 @@ int main()
 
           processInput(window);
 
-          // render
+          // render the scene into the low-res framebuffer
+          glBindFramebuffer(GL_FRAMEBUFFER, pixelFBO);
+          glViewport(0, 0, lowResWidth, lowResHeight);
+          glEnable(GL_DEPTH_TEST);
           glClearColor(0.2f, 0.3f, 0.3f, 1.0f);
           glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
@@ -501,6 +558,18 @@ int main()
           glBindVertexArray(lightCubeVAO);
           glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0);
 
+          // blit the low-res scene to the screen, upscaled with nearest filtering = pixelated
+          glBindFramebuffer(GL_FRAMEBUFFER, 0);
+          glViewport(0, 0, windowWidth, windowHeight);
+          glDisable(GL_DEPTH_TEST);
+          glClear(GL_COLOR_BUFFER_BIT);
+
+          screenShader.use();
+          glActiveTexture(GL_TEXTURE0);
+          glBindTexture(GL_TEXTURE_2D, pixelColorTexture);
+          glBindVertexArray(quadVAO);
+          glDrawArrays(GL_TRIANGLES, 0, 6);
+
           float currentFrame = glfwGetTime();
           deltaTime = currentFrame - lastFrame;
           lastFrame = currentFrame;
@@ -518,6 +587,12 @@ int main()
      glDeleteBuffers(1, &EBO);
      glDeleteBuffers(1, &sphereVBO);
      glDeleteBuffers(1, &sphereEBO);
+
+     glDeleteVertexArrays(1, &quadVAO);
+     glDeleteBuffers(1, &quadVBO);
+     glDeleteFramebuffers(1, &pixelFBO);
+     glDeleteTextures(1, &pixelColorTexture);
+     glDeleteRenderbuffers(1, &pixelRBO);
 
      glfwTerminate();
      return 0;
