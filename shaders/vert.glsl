@@ -36,6 +36,6 @@ void main()
 
     diffuse *= attenuation;
 
-    //TODO fix ambient color. Lower opacity with mix()? to make shadows bluer
+    //TODO fix ambient color. Lower opacity with mix()? to make shadows bluer use blending
     vertexColor = (diffuse + ambientBrightness) * objectColor;
 }

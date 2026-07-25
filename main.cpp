@@ -419,6 +419,12 @@ int main()
 
      lightingShader.use();
 
+     lightingShader.setVec3("fogColor", 0.5f, 0.5f, 0.6f);
+
+     const float frustrumNear = 0.1f;
+     const float frustrumFar = 100.0f;
+     lightingShader.setVec2("nearFar", frustrumNear, frustrumFar);
+
      glUniform1i(glGetUniformLocation(lightingShader.ID, "texture1"), 0);
      lightingShader.setInt("texture2", 1);
 
@@ -439,7 +445,7 @@ int main()
 
      const int windowWidth = 1200;
      const int windowHeight = 1000;
-     const int pixelScale = 3; // bigger = blockier pixels
+     const float pixelScale = 2.5;
      const int lowResWidth = windowWidth / pixelScale;
      const int lowResHeight = windowHeight / pixelScale;
 
@@ -513,7 +519,8 @@ int main()
 
           glm::mat4 view = camera.GetViewMatrix();
           glm::mat4 model = glm::mat4(1.0f);
-          glm::mat4 projection = glm::perspective(glm::radians(camera.Zoom), 1200.0f / 1000.0f, 0.1f, 100.0f);
+
+          glm::mat4 projection = glm::perspective(glm::radians(camera.Zoom), static_cast<float>(windowWidth / windowHeight), frustrumNear, frustrumFar);
 
           int modelLoc = glGetUniformLocation(lightingShader.ID, "model");
           glUniformMatrix4fv(modelLoc, 1, GL_FALSE, glm::value_ptr(model));

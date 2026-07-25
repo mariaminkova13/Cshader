@@ -25,13 +25,29 @@ layout (location = 0) out vec4 FragColor;
 
 in vec3 vertexColor;
 uniform float gamma = 1.5;
+uniform vec3 fogColor;
+
+uniform vec2 nearFar;
+float near = nearFar.x;
+float far = nearFar.y;
+
+uniform float fogDistance = 20.0; // world-space distance at which fog reaches fully opaque; raise to slow the fade
+
+float LinearizeDepth(float depth)
+{
+    float z = depth * 2.0 - 1.0; // back to NDC
+    return (2.0 * near * far) / (far + near - z * (far - near));
+}
 
 void main()
 {
     FragColor = vec4(vertexColor, 1.0);
+    FragColor.rgb = pow(FragColor.rgb, vec3(1.0/gamma)); //gamma correction
 
-    // gamma correction
-    FragColor.rgb = pow(FragColor.rgb, vec3(1.0/gamma));
+    //fog
+    float depth = LinearizeDepth(gl_FragCoord.z);
+    float fogFactor = clamp(depth / fogDistance, 0.0, 1.0);
+    FragColor.rgb = mix(FragColor.rgb, fogColor, fogFactor);
 
     float luminance = (FragColor.r * 0.299) + (FragColor.g * 0.587) + (FragColor.b * 0.114);
 }
