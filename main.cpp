@@ -1,6 +1,7 @@
 #include <iostream>
 #include <string>
 #include <fstream>
+#include <cstdio>
 
 #include <glad.h>
 #include <GLFW/glfw3.h>
@@ -20,6 +21,7 @@
 
 #include <shaderclass.h>
 #include <camera.h>
+#include <shapes.cpp>
 
 // TODO: do as resize?
 // TODO fix stretching
@@ -350,6 +352,28 @@ int main()
      glBindBuffer(GL_ARRAY_BUFFER, 0);
      glBindVertexArray(0);
 
+     // sphere
+     GenerateSphere(0.5f, 12, 12);
+
+     unsigned int sphereVAO, sphereVBO, sphereEBO;
+     glGenVertexArrays(1, &sphereVAO);
+     glGenBuffers(1, &sphereVBO);
+     glGenBuffers(1, &sphereEBO);
+
+     glBindVertexArray(sphereVAO);
+
+     glBindBuffer(GL_ARRAY_BUFFER, sphereVBO);
+     glBufferData(GL_ARRAY_BUFFER, sphereVertices.size() * sizeof(glm::vec3), sphereVertices.data(), GL_STATIC_DRAW);
+
+     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, sphereEBO);
+     glBufferData(GL_ELEMENT_ARRAY_BUFFER, sphereIndices.size() * sizeof(unsigned int), sphereIndices.data(), GL_STATIC_DRAW);
+
+     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(glm::vec3), (void *)0);
+     glEnableVertexAttribArray(0);
+
+     glBindBuffer(GL_ARRAY_BUFFER, 0);
+     glBindVertexArray(0);
+
      // texture
      unsigned int texture1, texture2;
      // texture 1
@@ -398,10 +422,13 @@ int main()
      glUniform1i(glGetUniformLocation(lightingShader.ID, "texture1"), 0);
      lightingShader.setInt("texture2", 1);
 
-     glm::vec3 lightColor(0.8f, 0.8f, 0.8f);
-     lightingShader.setVec3("objectColor", 1.0f, 0.5f, 0.31f);
+     glm::vec3 lightColor(0.8f, 0.75f, 0.663f);
+     lightingShader.setVec3("objectColor", 0.5f, 0.5f, 0.5f);
+     lightingShader.setVec3("ambientColor", 0.0f, 0.0f, 1.0f);
      lightingShader.setVec3("lightColor", lightColor);
      lightingShader.setVec3("lightPos", lightPos);
+
+     lightCubeShader.use();
      lightCubeShader.setVec3("lightColor", lightColor);
 
      // render loop
@@ -437,6 +464,7 @@ int main()
 
           glBindVertexArray(cubeVAO);
 
+          //the 10 cubes
           for (unsigned int i = 0; i < 10; i++)
           {
                glm::mat4 model = glm::mat4(1.0f);
@@ -449,9 +477,17 @@ int main()
           }
           // glBindVertexArray(0);
 
-          // lighting
+          // sphere
+          glBindVertexArray(sphereVAO);
+          model = glm::mat4(1.0f);
+          model = glm::translate(model, glm::vec3(1.0f, 0.0f, 0.0f));
+          model = glm::rotate(model, glm::radians(20.0f + (float)glfwGetTime() * 50.0f), glm::vec3(1.0f, 0.3f, 0.5f));
+          lightingShader.setMat4("model", model);
+
+          glDrawElements(GL_TRIANGLES, (GLsizei)sphereIndices.size(), GL_UNSIGNED_INT, 0);
+
+          // camera
           lightCubeShader.use();
-          lightCubeShader.setVec3("lightColor", lightColor);
           lightCubeShader.setMat4("projection", projection);
           lightCubeShader.setMat4("view", view);
           model = glm::mat4(1.0f);
@@ -474,8 +510,11 @@ int main()
      // clean up
      glDeleteVertexArrays(1, &cubeVAO);
      glDeleteVertexArrays(1, &lightCubeVAO);
+     glDeleteVertexArrays(1, &sphereVAO);
      glDeleteBuffers(1, &VBO);
      glDeleteBuffers(1, &EBO);
+     glDeleteBuffers(1, &sphereVBO);
+     glDeleteBuffers(1, &sphereEBO);
 
      glfwTerminate();
      return 0;

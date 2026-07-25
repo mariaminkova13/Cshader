@@ -7,8 +7,9 @@ uniform mat4 projection;
 
 uniform vec3 objectColor;
 uniform vec3 lightColor;
+uniform vec3 ambientColor;
+uniform float ambientBrightness = 0.2;
 uniform vec3 lightPos;
-uniform float ambientBrightness = 0.5;
 
 out vec3 vertexColor;
 
@@ -21,6 +22,7 @@ void main()
     vec3 lightDir = normalize(lightPos - FragPos);  
 
     vec3 diffuse = max(dot(norm, lightDir), 0.0) * lightColor;
-    vec3 ambient = ambientBrightness * lightColor;
-    vertexColor = (ambient + diffuse) * objectColor;
+
+    //TODO fix ambient color. Lower opacity with mix()? to make shadows bluer
+    vertexColor = (diffuse + ambientBrightness) * objectColor;
 }

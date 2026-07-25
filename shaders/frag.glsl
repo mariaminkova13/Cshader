@@ -20,12 +20,18 @@
 //if luminance above certain value, add to buffer to use for bloom
 
 #version 330 core
-out vec4 FragColor;
+layout (location = 0) out vec4 FragColor;
+// layout (location = 1) out vec4 BrightOnlyBuffer;
 
 in vec3 vertexColor;
+uniform float gamma = 1.5;
 
 void main()
 {
     FragColor = vec4(vertexColor, 1.0);
-    float luminance = (vertexColor.x * 0.299) + (vertexColor.y * 0.587) + (vertexColor.z * 0.114);
+
+    // gamma correction
+    FragColor.rgb = pow(FragColor.rgb, vec3(1.0/gamma));
+
+    float luminance = (FragColor.r * 0.299) + (FragColor.g * 0.587) + (FragColor.b * 0.114);
 }
