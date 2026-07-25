@@ -22,13 +22,10 @@
 #version 330 core
 out vec4 FragColor;
 
-uniform vec3 objectColor;
-uniform vec3 lightColor;
-uniform float ambientStrength = 0.8;
+in vec3 vertexColor;
 
 void main()
 {
-    vec3 ambient = ambientStrength * lightColor;
-    FragColor = vec4(ambient * objectColor, 1.0);
-
+    FragColor = vec4(vertexColor, 1.0);
+    float luminance = (vertexColor.x * 0.299) + (vertexColor.y * 0.587) + (vertexColor.z * 0.114);
 }

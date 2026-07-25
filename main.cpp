@@ -277,18 +277,18 @@ int main()
 
      glEnable(GL_DEPTH_TEST);
 
-     Shader ourShader((exeDir + "/shaders/vert.glsl").c_str(), (exeDir + "/shaders/frag.glsl").c_str());
+     Shader lightingShader((exeDir + "/shaders/vert.glsl").c_str(), (exeDir + "/shaders/frag.glsl").c_str());
      Shader lightCubeShader((exeDir + "/shaders/vert.glsl").c_str(), (exeDir + "/shaders/lightSource-frag.glsl").c_str());
 
      float vertices[] = {
-         -0.5f, -0.5f, -0.5f,
-         0.5f, -0.5f, -0.5f,
-         0.5f, 0.5f, -0.5f,
-         -0.5f, 0.5f, -0.5f,
-         -0.5f, -0.5f, 0.5f,
-         0.5f, -0.5f, 0.5f,
-         0.5f, 0.5f, 0.5f,
-         -0.5f, 0.5f, 0.5f,
+          -0.5f, -0.5f, -0.5f,
+          0.5f, -0.5f, -0.5f,
+          0.5f, 0.5f, -0.5f,
+          -0.5f, 0.5f, -0.5f,
+          -0.5f, -0.5f, 0.5f,
+          0.5f, -0.5f, 0.5f,
+          0.5f, 0.5f, 0.5f,
+          -0.5f, 0.5f, 0.5f,
         };
 
      unsigned int indices[] = {
@@ -353,13 +353,10 @@ int main()
      // texture
      unsigned int texture1, texture2;
      // texture 1
-     // ---------
      glGenTextures(1, &texture1);
      glBindTexture(GL_TEXTURE_2D, texture1);
-     // set the texture wrapping parameters
-     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT); // set texture wrapping to GL_REPEAT (default wrapping method)
+     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
-     // set texture filtering parameters
      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
      // load image, create texture and generate mipmaps
@@ -377,13 +374,10 @@ int main()
      }
      stbi_image_free(data);
      // texture 2
-     // ---------
      glGenTextures(1, &texture2);
      glBindTexture(GL_TEXTURE_2D, texture2);
-     // set the texture wrapping parameters
-     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT); // set texture wrapping to GL_REPEAT (default wrapping method)
+     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
-     // set texture filtering parameters
      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
      // load image, create texture and generate mipmaps
@@ -399,14 +393,15 @@ int main()
      }
      stbi_image_free(data);
 
-     ourShader.use();
+     lightingShader.use();
 
-     glUniform1i(glGetUniformLocation(ourShader.ID, "texture1"), 0);
-     ourShader.setInt("texture2", 1);
+     glUniform1i(glGetUniformLocation(lightingShader.ID, "texture1"), 0);
+     lightingShader.setInt("texture2", 1);
 
-     glm::vec3 lightColor(1.0f, 0.8f, 1.0f);
-     ourShader.setVec3("objectColor", 1.0f, 0.5f, 0.31f);
-     ourShader.setVec3("lightColor", lightColor);
+     glm::vec3 lightColor(0.8f, 0.8f, 0.8f);
+     lightingShader.setVec3("objectColor", 1.0f, 0.5f, 0.31f);
+     lightingShader.setVec3("lightColor", lightColor);
+     lightingShader.setVec3("lightPos", lightPos);
      lightCubeShader.setVec3("lightColor", lightColor);
 
      // render loop
@@ -427,17 +422,17 @@ int main()
           glActiveTexture(GL_TEXTURE1);
           glBindTexture(GL_TEXTURE_2D, texture2);
 
-          ourShader.use();
+          lightingShader.use();
 
           glm::mat4 view = camera.GetViewMatrix();
           glm::mat4 model = glm::mat4(1.0f);
           glm::mat4 projection = glm::perspective(glm::radians(camera.Zoom), 1200.0f / 1000.0f, 0.1f, 100.0f);
 
-          int modelLoc = glGetUniformLocation(ourShader.ID, "model");
+          int modelLoc = glGetUniformLocation(lightingShader.ID, "model");
           glUniformMatrix4fv(modelLoc, 1, GL_FALSE, glm::value_ptr(model));
-          int viewLoc = glGetUniformLocation(ourShader.ID, "view");
+          int viewLoc = glGetUniformLocation(lightingShader.ID, "view");
           glUniformMatrix4fv(viewLoc, 1, GL_FALSE, glm::value_ptr(view));
-          int projectionLoc = glGetUniformLocation(ourShader.ID, "projection");
+          int projectionLoc = glGetUniformLocation(lightingShader.ID, "projection");
           glUniformMatrix4fv(projectionLoc, 1, GL_FALSE, glm::value_ptr(projection));
 
           glBindVertexArray(cubeVAO);
@@ -448,7 +443,7 @@ int main()
                model = glm::translate(model, cubePositions[i]);
                float angle = 20.0f * i + (float)glfwGetTime() * 50.0f;
                model = glm::rotate(model, glm::radians(angle), glm::vec3(1.0f, 0.3f, 0.5f));
-               ourShader.setMat4("model", model);
+               lightingShader.setMat4("model", model);
 
                glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0);
           }

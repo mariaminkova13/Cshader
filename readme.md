@@ -1,1 +1,1 @@
-TODO: Gouraud shading
+Gouraud shading
