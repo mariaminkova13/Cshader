@@ -2,3 +2,4 @@ include/glm
 bin
 textures
 glad.c
+.vscode
