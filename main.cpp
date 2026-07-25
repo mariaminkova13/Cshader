@@ -19,11 +19,14 @@
 #include "stb_image.h"
 
 #include <shaderclass.h>
+#include <camera.h>
 
 // TODO: do as resize?
 // TODO fix stretching
-// TODO move window creation stuff to another .cpp or .h
+// TODO move window creation stuff to another .cpp or .h?
 
+void framebuffer_size_callback(GLFWwindow *window, int width, int height);
+void mouse_callback(GLFWwindow *window, double xpos, double ypos);
 void processInput(GLFWwindow *window);
 
 #define IDM_wireframe 1000
@@ -35,11 +38,14 @@ void processInput(GLFWwindow *window);
 
 WNDPROC g_prevWndProc;
 
+Camera camera(glm::vec3(0.0f, 0.0f, 3.0f));
 const float sensitivity = 0.1f;
 bool firstMouse = true;
-float lastX, lastY, yaw, pitch;
+float lastX, lastY, yaw, pitch, currentFrame;
 float deltaTime = 0.0f; // Time between current frame and last frame
 float lastFrame = 0.0f; // Time of last frame
+
+glm::vec3 lightPos(1.2f, 1.0f, 2.0f);
 
 // exepath
 std::string getExecutableDir()
@@ -91,8 +97,8 @@ int settingDialog(HINSTANCE hinstance, const wchar_t *title)
      pDlg->cdit = 1; // number of controls
      pDlg->x = 10;
      pDlg->y = 10;
-     pDlg->cx = 100;
-     pDlg->cy = 50;
+     pDlg->cx = 300;
+     pDlg->cy = 200;
 
      BYTE *p = (BYTE *)(pDlg + 1);
 
@@ -112,9 +118,9 @@ int settingDialog(HINSTANCE hinstance, const wchar_t *title)
      // Add an OK button control
      DLGITEMTEMPLATE *pItem = (DLGITEMTEMPLATE *)p;
      pItem->style = WS_CHILD | WS_VISIBLE | BS_DEFPUSHBUTTON;
-     pItem->x = 30;
-     pItem->y = 20;
-     pItem->cx = 40;
+     pItem->x = 120;
+     pItem->y = 175;
+     pItem->cx = 60;
      pItem->cy = 14;
      pItem->id = IDOK;
      pItem->dwExtendedStyle = 0;
@@ -126,10 +132,9 @@ int settingDialog(HINSTANCE hinstance, const wchar_t *title)
      *(WORD *)p = 0x0080;
      p += sizeof(WORD); // predefined button class
 
-     // Text: "OK"
-     const wchar_t okText[] = L"OK";
-     wcscpy((wchar_t *)p, okText);
-     p += (wcslen(okText) + 1) * sizeof(wchar_t);
+     const wchar_t applyText[] = L"Apply";
+     wcscpy((wchar_t *)p, applyText);
+     p += (wcslen(applyText) + 1) * sizeof(wchar_t);
 
      // No creation data
      *(WORD *)p = 0;
@@ -185,7 +190,7 @@ WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                wchar_t menuText[256] = L"Settings";
                findMenuText(GetMenu(hwnd), id, menuText, 256);
                wchar_t title[256];
-               swprintf(title, 256, L"%ls Settings", menuText);
+               swprintf(title, 256, L"%ls Settings...", menuText);
                settingDialog(hInstance, title);
                break;
           }
@@ -194,54 +199,10 @@ WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
      return CallWindowProc(g_prevWndProc, hwnd, msg, wParam, lParam);
 }
 
-glm::vec3 cameraPos = glm::vec3(0.0f, 0.0f, 3.0f);
-glm::vec3 cameraFront = glm::vec3(0.0f, 0.0f, -1.0f);
-glm::vec3 cameraUp = glm::vec3(0.0f, 1.0f, 0.0f);
-
-glm::vec3 up = glm::vec3(0.0f, 1.0f, 0.0f);
-
 void framebuffer_size_callback(GLFWwindow *window, int width, int height)
 {
      glViewport(0, 0, width, height);
 }
-
-void mouse_callback(GLFWwindow *window, double xpos, double ypos)
-{
-     if (glfwGetInputMode(window, GLFW_CURSOR) != GLFW_CURSOR_DISABLED)
-     {
-          firstMouse = true; // reset so there's no jump when re-locking
-          return;
-     }
-
-     if (firstMouse) // initially set to true
-     {
-          lastX = xpos;
-          lastY = ypos;
-          firstMouse = false;
-     }
-
-     float xoffset = xpos - lastX;
-     float yoffset = lastY - ypos; // reversed since y-coordinates range from bottom to top
-     lastX = xpos;
-     lastY = ypos;
-
-     xoffset *= sensitivity;
-     yoffset *= sensitivity;
-
-     yaw += xoffset;
-     pitch += yoffset;
-
-     if (pitch > 89.0f)
-          pitch = 89.0f;
-     if (pitch < -89.0f)
-          pitch = -89.0f;
-
-     glm::vec3 direction;
-     direction.x = cos(glm::radians(yaw)) * cos(glm::radians(pitch));
-     direction.y = sin(glm::radians(pitch));
-     direction.z = sin(glm::radians(yaw)) * cos(glm::radians(pitch));
-     cameraFront = glm::normalize(direction);
-};
 
 void attachMenu(HWND hwnd)
 {
@@ -458,9 +419,25 @@ int main()
      glUniform1i(glGetUniformLocation(ourShader.ID, "texture1"), 0);
      ourShader.setInt("texture2", 1);
 
+     // lighting
+     ourShader.setVec3("objectColor", 1.0f, 0.5f, 0.31f);
+     ourShader.setVec3("lightColor", 1.0f, 1.0f, 1.0f);
+
+     unsigned int lightVAO;
+     glGenVertexArrays(1, &lightVAO);
+     glBindVertexArray(lightVAO);
+     // we only need to bind to the VBO, the container's VBO's data already contains the data.
+     glBindBuffer(GL_ARRAY_BUFFER, VBO);
+     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)0);
+     glEnableVertexAttribArray(0);
+
      // render loop
      while (!glfwWindowShouldClose(window))
      {
+          currentFrame = (float)glfwGetTime();
+          deltaTime = currentFrame - lastFrame;
+          lastFrame = currentFrame;
+
           processInput(window);
 
           // render
@@ -473,20 +450,10 @@ int main()
           glBindTexture(GL_TEXTURE_2D, texture2);
 
           ourShader.use();
-          // glm::ortho(0.0f, 800.0f, 0.0f, 600.0f, 0.1f, 100.0f);
-          glm::mat4 view = glm::mat4(1.0f);
-          glm::mat4 model = glm::mat4(1.0f);
-          const float radius = 10.0f;
-          float camX = sin(glfwGetTime()) * radius;
-          float camZ = cos(glfwGetTime()) * radius;
-          view = glm::lookAt(cameraPos, cameraPos + cameraFront, cameraUp);
-          ourShader.setMat4("view", view);
 
-          model = glm::rotate(model, glm::radians(-55.0f), glm::vec3(1.0f, 0.0f, 0.0f));
-          // note that we're translating the scene in the reverse direction of where we want to move
-          // view = glm::translate(view, glm::vec3(0.0f, 0.0f, -3.0f));
-          glm::mat4 projection;
-          projection = glm::perspective(glm::radians(45.0f), 800.0f / 600.0f, 0.1f, 100.0f);
+          glm::mat4 view = camera.GetViewMatrix();
+          glm::mat4 model = glm::mat4(1.0f);
+          glm::mat4 projection = glm::perspective(glm::radians(camera.Zoom), 1200.0f / 1000.0f, 0.1f, 100.0f);
 
           int modelLoc = glGetUniformLocation(ourShader.ID, "model");
           glUniformMatrix4fv(modelLoc, 1, GL_FALSE, glm::value_ptr(model));
@@ -494,13 +461,6 @@ int main()
           glUniformMatrix4fv(viewLoc, 1, GL_FALSE, glm::value_ptr(view));
           int projectionLoc = glGetUniformLocation(ourShader.ID, "projection");
           glUniformMatrix4fv(projectionLoc, 1, GL_FALSE, glm::value_ptr(projection));
-
-          // camera tilt
-          yaw = -90.0f;
-          glm::vec3 direction;
-          direction.x = cos(glm::radians(yaw)) * cos(glm::radians(pitch));
-          direction.y = sin(glm::radians(pitch));
-          direction.z = sin(glm::radians(yaw)) * cos(glm::radians(pitch));
 
           glBindVertexArray(VAO);
           for (unsigned int i = 0; i < 10; i++)
@@ -538,7 +498,7 @@ void processInput(GLFWwindow *window)
      bool escIsPressed = glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS;
      int mouseState = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT);
      bool locked = glfwGetInputMode(window, GLFW_CURSOR) == GLFW_CURSOR_DISABLED;
-     if (escIsPressed && GLFW_CURSOR_DISABLED)
+     if (escIsPressed && locked)
      {
           glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
      }
@@ -547,13 +507,35 @@ void processInput(GLFWwindow *window)
           glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
      }
 
-     float cameraSpeed = 2.5f * deltaTime;
      if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS)
-          cameraPos += cameraSpeed * cameraFront;
+          camera.ProcessKeyboard(FORWARD, deltaTime);
      if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS)
-          cameraPos -= cameraSpeed * cameraFront;
+          camera.ProcessKeyboard(BACKWARD, deltaTime);
      if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS)
-          cameraPos -= glm::normalize(glm::cross(cameraFront, cameraUp)) * cameraSpeed;
+          camera.ProcessKeyboard(LEFT, deltaTime);
      if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS)
-          cameraPos += glm::normalize(glm::cross(cameraFront, cameraUp)) * cameraSpeed;
+          camera.ProcessKeyboard(RIGHT, deltaTime);
+}
+
+void mouse_callback(GLFWwindow *window, double xposIn, double yposIn)
+{
+     if (glfwGetInputMode(window, GLFW_CURSOR) != GLFW_CURSOR_DISABLED)
+          return;
+     float xpos = static_cast<float>(xposIn);
+     float ypos = static_cast<float>(yposIn);
+
+     if (firstMouse)
+     {
+          lastX = xpos;
+          lastY = ypos;
+          firstMouse = false;
+     }
+
+     float xoffset = xpos - lastX;
+     float yoffset = lastY - ypos; // reversed since y-coordinates go from bottom to top
+
+     lastX = xpos;
+     lastY = ypos;
+
+     camera.ProcessMouseMovement(xoffset, yoffset);
 }
