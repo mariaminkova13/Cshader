@@ -44,6 +44,8 @@ std::string exeDir = getExecutableDir();
 #include <camera.h>
 #include <shapes.h>
 
+const float gamma = 1.5;
+
 // TODO: do as resize?
 // TODO fix stretching
 // TODO move window creation stuff to another .cpp or .h?
@@ -51,6 +53,13 @@ std::string exeDir = getExecutableDir();
 void framebuffer_size_callback(GLFWwindow *window, int width, int height);
 void mouse_callback(GLFWwindow *window, double xpos, double ypos);
 void processInput(GLFWwindow *window);
+
+unsigned int quadVAO;
+void RenderQuad()
+{
+     glBindVertexArray(quadVAO);
+     glDrawArrays(GL_TRIANGLES, 0, 6);
+}
 
 #define IDM_wireframe 1000
 #define IDM_fog 1001
@@ -282,8 +291,11 @@ int main()
 
      Shader lightingShader("/shaders/vert.glsl", "/shaders/frag.glsl");
      Shader lightCubeShader("/shaders/vert.glsl", "/shaders/lightSource-frag.glsl");
-     Shader screenShader("/shaders/effects/screen.vert.glsl", "/shaders/effects/screen.frag.glsl");
-     Shader vignetteShader("/shaders/effects/vig/vig.vert.glsl", "/shaders/effects/vig/vig.frag.glsl");
+     Shader pixelShader("/shaders/effects/screen.vert.glsl", "/shaders/effects/pixel.frag.glsl");
+     Shader bloomShader("/shaders/effects/screen.vert.glsl", "/shaders/effects/bloom.frag.glsl");
+     Shader blurShader("/shaders/effects/screen.vert.glsl", "/shaders/effects/blur.frag.glsl");
+     Shader bloomBlendShader("/shaders/effects/screen.vert.glsl", "/shaders/effects/bloomBlend.frag.glsl");
+     Shader vignetteShader("/shaders/effects/screen.vert.glsl", "/shaders/effects/vig.frag.glsl");
 
      glm::vec3 cubePositions[] = {
          glm::vec3(0.0f, 0.0f, -2.0f),
@@ -390,7 +402,7 @@ int main()
      stbi_image_free(data);
 
      lightingShader.use();
-
+     lightingShader.setFloat("gamma", gamma);
      lightingShader.setVec3("fogColor", 0.5f, 0.5f, 0.6f);
 
      const float frustrumNear = 0.1f;
@@ -429,7 +441,7 @@ int main()
           1.0f, -1.0f, 1.0f, 0.0f,
           1.0f, 1.0f, 1.0f, 1.0f};
 
-     unsigned int quadVAO, quadVBO;
+     unsigned int quadVBO;
      glGenVertexArrays(1, &quadVAO);
      glGenBuffers(1, &quadVBO);
      glBindVertexArray(quadVAO);
@@ -461,8 +473,67 @@ int main()
           std::cout << "ERROR: pixelation framebuffer is not complete!" << std::endl;
      glBindFramebuffer(GL_FRAMEBUFFER, 0);
 
-     screenShader.use();
-     screenShader.setInt("screenTexture", 0);
+     pixelShader.use();
+     pixelShader.setInt("screenTexture", 0);
+
+     bloomShader.use();
+     bloomShader.setInt("screenTexture", 0);
+
+     blurShader.use();
+     blurShader.setInt("image", 0);
+
+     bloomBlendShader.use();
+     bloomBlendShader.setFloat("gamma", gamma);
+     bloomBlendShader.setInt("scene", 0);
+     bloomBlendShader.setInt("bloomBlur", 1);
+
+     // bloom: floating point framebuffer to hold the scene color + bright-pass extraction
+     unsigned int hdrFBO;
+     glGenFramebuffers(1, &hdrFBO);
+     glBindFramebuffer(GL_FRAMEBUFFER, hdrFBO);
+     unsigned int colorBuffers[2];
+     glGenTextures(2, colorBuffers);
+     for (unsigned int i = 0; i < 2; i++)
+     {
+          glBindTexture(GL_TEXTURE_2D, colorBuffers[i]);
+          glTexImage2D(
+              GL_TEXTURE_2D, 0, GL_RGBA16F, windowWidth, windowHeight, 0, GL_RGBA, GL_FLOAT, NULL);
+          glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+          glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+          glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+          glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+          // attach texture to framebuffer
+          glFramebufferTexture2D(
+              GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0 + i, GL_TEXTURE_2D, colorBuffers[i], 0);
+     }
+     unsigned int attachments[2] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
+     glDrawBuffers(2, attachments);
+
+     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
+          std::cout << "ERROR: hdr framebuffer is not complete!" << std::endl;
+
+     // bloom: ping-pong framebuffers used to blur the bright-pass buffer
+     unsigned int pingpongFBO[2];
+     unsigned int pingpongBuffer[2];
+     glGenFramebuffers(2, pingpongFBO);
+     glGenTextures(2, pingpongBuffer);
+     for (unsigned int i = 0; i < 2; i++)
+     {
+          glBindFramebuffer(GL_FRAMEBUFFER, pingpongFBO[i]);
+          glBindTexture(GL_TEXTURE_2D, pingpongBuffer[i]);
+          glTexImage2D(
+              GL_TEXTURE_2D, 0, GL_RGBA16F, windowWidth, windowHeight, 0, GL_RGBA, GL_FLOAT, NULL);
+          glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+          glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+          glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+          glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+          glFramebufferTexture2D(
+              GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, pingpongBuffer[i], 0);
+
+          if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
+               std::cout << "ERROR: pingpong framebuffer is not complete!" << std::endl;
+     }
+     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 
      // render loop
      while (!glfwWindowShouldClose(window))
@@ -535,24 +606,52 @@ int main()
           glBindVertexArray(lightCubeVAO);
           glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0);
 
-          // blit the low-res scene to the screen, upscaled with nearest filtering = pixelated
-          glBindFramebuffer(GL_FRAMEBUFFER, 0);
+          // blit the low-res scene, upscaled with nearest filtering (= pixelated), into the HDR
+          // buffer while extracting the bright areas into colorBuffers[1] for bloom
+          glBindFramebuffer(GL_FRAMEBUFFER, hdrFBO);
           glViewport(0, 0, windowWidth, windowHeight);
           glDisable(GL_DEPTH_TEST);
           glClear(GL_COLOR_BUFFER_BIT);
 
-          screenShader.use();
+          bloomShader.use();
           glActiveTexture(GL_TEXTURE0);
           glBindTexture(GL_TEXTURE_2D, pixelColorTexture);
-          glBindVertexArray(quadVAO);
-          glDrawArrays(GL_TRIANGLES, 0, 6);
+          RenderQuad();
 
-          //vignette
+          // blur the bright-pass buffer back and forth across the ping-pong buffers
+          bool horizontal = true, first_iteration = true;
+          int amount = 10;
+          blurShader.use();
+          for (unsigned int i = 0; i < amount; i++)
+          {
+               glBindFramebuffer(GL_FRAMEBUFFER, pingpongFBO[horizontal]);
+               blurShader.setInt("horizontal", horizontal);
+               glBindTexture(
+                   GL_TEXTURE_2D, first_iteration ? colorBuffers[1] : pingpongBuffer[!horizontal]);
+               RenderQuad();
+               horizontal = !horizontal;
+               if (first_iteration)
+                    first_iteration = false;
+          }
+
+          // composite the scene + blurred bloom back onto the screen
+          glBindFramebuffer(GL_FRAMEBUFFER, 0);
+          glViewport(0, 0, windowWidth, windowHeight);
+          glClear(GL_COLOR_BUFFER_BIT);
+
+          bloomBlendShader.use();
+          glActiveTexture(GL_TEXTURE0);
+          glBindTexture(GL_TEXTURE_2D, colorBuffers[0]);
+          glActiveTexture(GL_TEXTURE1);
+          glBindTexture(GL_TEXTURE_2D, pingpongBuffer[!horizontal]);
+          RenderQuad();
+
+          // TODO get scr width to allow resizing
+          // vignette
           vignetteShader.use();
           glEnable(GL_BLEND);
           glBlendFunc(GL_DST_COLOR, GL_ZERO);
           glBlendFunc(GL_DST_COLOR, GL_DST_COLOR);
-          vignetteShader.use();
           glDrawArrays(GL_TRIANGLES, 0, 6);
           glDisable(GL_BLEND);
 
@@ -579,6 +678,11 @@ int main()
      glDeleteFramebuffers(1, &pixelFBO);
      glDeleteTextures(1, &pixelColorTexture);
      glDeleteRenderbuffers(1, &pixelRBO);
+
+     glDeleteFramebuffers(1, &hdrFBO);
+     glDeleteTextures(2, colorBuffers);
+     glDeleteFramebuffers(2, pingpongFBO);
+     glDeleteTextures(2, pingpongBuffer);
 
      glfwTerminate();
      return 0;

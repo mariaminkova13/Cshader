@@ -1,6 +1,7 @@
 #include <glm/glm.hpp>
 #include <vector>
 #include <cmath>
+#define _USE_MATH_DEFINES
 
 std::vector<glm::vec3> sphereVertices;
 std::vector<glm::vec2> sphereUVs;
@@ -8,19 +9,18 @@ std::vector<unsigned int> sphereIndices;
 
 void GenerateSphere(float radius, int latitudes, int longitudes)
 {
-     constexpr float PI = 3.14159265358979323846f;
 
      if (longitudes < 3)
           longitudes = 3;
      if (latitudes < 2)
           latitudes = 2;
 
-     float deltaLat = PI / latitudes;
-     float deltaLong = 2 * PI / longitudes;
+     float deltaLat = M_PI / latitudes;
+     float deltaLong = 2 * M_PI / longitudes;
 
      for (int i = 0; i <= latitudes; ++i)
      {
-          float latAngle = PI / 2 - i * deltaLat;
+          float latAngle = M_PI / 2 - i * deltaLat;
           float xy = radius * cosf(latAngle);
           float z = radius * sinf(latAngle);
 

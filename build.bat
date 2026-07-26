@@ -7,7 +7,6 @@ set INC=C:\msys64\ucrt64\include
 set LIB=C:\msys64\ucrt64\lib
 set PROJ=%~dp0
 set OUT=%PROJ%bin\app.exe
-
 :: Add MSYS2 bin to PATH so g++ can find its own DLLs
 set PATH=C:\msys64\ucrt64\bin;%PATH%
 
@@ -34,6 +33,11 @@ if errorlevel 1 (
     echo ERROR: g++ failed to run - may be missing runtime DLLs
     pause & exit /b 1
 )
+
+:: ---- Clean bin ----
+echo Cleaning bin...
+if exist "%PROJ%bin" rd /s /q "%PROJ%bin"
+mkdir "%PROJ%bin"
 
 :: ---- Compile ----
 echo Compiling...
