@@ -1,7 +1,13 @@
-Diffuse & ambient shading + attenuation (Gouraud; per-vertex). fog
-Post-processing:
-- Gamma correction
-- Sharpen FOV effect
-- slight pixelation
-- Bloom
-- Vignette
+# Lighting
+- Gouraud (per-vertex)
+- Ambient light
+- Diffuse light
+- Attenuation
+- Fog based on depth
+
+# Post-processing:
+1. Gamma correction
+2. slight pixelation
+3. Dreamy VHS depth of field effect instead of blur
+4. Bloom
+5. Vignette
