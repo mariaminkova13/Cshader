@@ -42,7 +42,7 @@ std::string exeDir = getExecutableDir();
 
 #include <shaderclass.h>
 #include <camera.h>
-#include <shapes.cpp>
+#include <shapes.h>
 
 // TODO: do as resize?
 // TODO fix stretching
@@ -253,7 +253,7 @@ int main()
      glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
 
      // glfw window creation
-     GLFWwindow *window = glfwCreateWindow(1200, 1000, "sadgrl_07's beautiful stylized shader", NULL, NULL);
+     GLFWwindow *window = glfwCreateWindow(1200, 1000, "sadgrl_07's awesome stylized shader", NULL, NULL);
      if (window == NULL)
      {
           std::cout << "Failed to create GLFW window" << std::endl;
@@ -282,39 +282,8 @@ int main()
 
      Shader lightingShader("/shaders/vert.glsl", "/shaders/frag.glsl");
      Shader lightCubeShader("/shaders/vert.glsl", "/shaders/lightSource-frag.glsl");
-     Shader screenShader("/shaders/screen-vert.glsl", "/shaders/screen-frag.glsl");
-     Shader vignetteShader("/shaders/vig.vert.glsl", "/shaders/vig.frag.glsl");
-
-     float vertices[] = {
-          -0.5f, -0.5f, -0.5f,
-          0.5f, -0.5f, -0.5f,
-          0.5f, 0.5f, -0.5f,
-          -0.5f, 0.5f, -0.5f,
-          -0.5f, -0.5f, 0.5f,
-          0.5f, -0.5f, 0.5f,
-          0.5f, 0.5f, 0.5f,
-          -0.5f, 0.5f, 0.5f,
-        };
-
-     unsigned int indices[] = {
-          0, 1, 2,
-          2, 3, 0,
-
-          4, 5, 6,
-          6, 7, 4,
-
-          7, 3, 0,
-          0, 4, 7, 
-
-          6, 2, 1, 
-          1, 5, 6,
-
-          0, 1, 5,
-          5, 4, 0,
-
-          3, 2, 6, 
-          6, 7, 3
-     };
+     Shader screenShader("/shaders/effects/screen.vert.glsl", "/shaders/effects/screen.frag.glsl");
+     Shader vignetteShader("/shaders/effects/vig/vig.vert.glsl", "/shaders/effects/vig/vig.frag.glsl");
 
      glm::vec3 cubePositions[] = {
          glm::vec3(0.0f, 0.0f, -2.0f),
@@ -335,12 +304,12 @@ int main()
 
      // upload vertex + index data
      glBindBuffer(GL_ARRAY_BUFFER, VBO);
-     glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_STATIC_DRAW);
+     glBufferData(GL_ARRAY_BUFFER, sizeof(cubeVertices), cubeVertices, GL_STATIC_DRAW);
 
      // cubeVAO
      glBindVertexArray(cubeVAO);
      glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-     glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(indices), indices, GL_STATIC_DRAW);
+     glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(cubeIndices), cubeIndices, GL_STATIC_DRAW);
      glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)0);
      glEnableVertexAttribArray(0);
 
@@ -582,16 +551,16 @@ int main()
           vignetteShader.use();
           glEnable(GL_BLEND);
           glBlendFunc(GL_DST_COLOR, GL_ZERO);
-          // glBlendFunc(GL_DST_COLOR, GL_DST_COLOR);
+          glBlendFunc(GL_DST_COLOR, GL_DST_COLOR);
           vignetteShader.use();
           glDrawArrays(GL_TRIANGLES, 0, 6);
           glDisable(GL_BLEND);
 
+          //end
           float currentFrame = glfwGetTime();
           deltaTime = currentFrame - lastFrame;
           lastFrame = currentFrame;
 
-          // glfw: swap buffers and poll IO events (keys pressed/released, mouse moved etc.)
           glfwSwapBuffers(window);
           glfwPollEvents();
      }

@@ -57,15 +57,8 @@ if errorlevel 1 (
     copy /y "C:\msys64\ucrt64\bin\libwinpthread-1.dll" "%PROJ%bin\" >nul
 
     echo Copying Assets...
-    if not exist "%PROJ%bin\textures" (
-        mkdir "%PROJ%bin\textures
-    )
-    copy /y "textures" "%PROJ%bin\textures" >nul
-    
-    if not exist "%PROJ%bin\shaders" (
-        mkdir "%PROJ%bin\shaders
-    )
-    copy /y "shaders" "%PROJ%bin\shaders" >nul
+    xcopy /E /I /Y "%PROJ%textures" "%PROJ%bin\textures" >nul
+    xcopy /E /I /Y "%PROJ%shaders" "%PROJ%bin\shaders" >nul
 )
 
 pause

@@ -21,7 +21,8 @@
 
 #version 330 core
 layout (location = 0) out vec4 FragColor;
-// layout (location = 1) out vec4 BrightOnlyBuffer;
+
+uniform sampler2D screenTexture;
 
 in vec3 vertexColor;
 uniform float gamma = 1.5;
@@ -45,9 +46,6 @@ void main()
     FragColor.rgb = pow(FragColor.rgb, vec3(1.0/gamma)); //gamma correction
 
     //fog
-    float depth = LinearizeDepth(gl_FragCoord.z);
-    float fogFactor = clamp(depth / fogDistance, 0.0, 1.0);
+    float fogFactor = clamp(LinearizeDepth(gl_FragCoord.z) / fogDistance, 0.0, 1.0);
     FragColor.rgb = mix(FragColor.rgb, fogColor, fogFactor);
-
-    float luminance = (FragColor.r * 0.299) + (FragColor.g * 0.587) + (FragColor.b * 0.114);
 }
