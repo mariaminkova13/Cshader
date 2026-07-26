@@ -19,6 +19,27 @@
 #define STB_IMAGE_IMPLEMENTATION
 #include "stb_image.h"
 
+// exepath
+std::string getExecutableDir()
+{
+     char path[MAX_PATH];
+     DWORD length = GetModuleFileNameA(NULL, path, MAX_PATH);
+     if (length == 0 || length == MAX_PATH)
+     {
+          throw std::runtime_error("Failed to get executable path.");
+     }
+
+     std::string exePath(path);
+     size_t pos = exePath.find_last_of("\\/");
+     if (pos != std::string::npos)
+     {
+          return exePath.substr(0, pos);
+     }
+     return exePath; // fallback
+}
+
+std::string exeDir = getExecutableDir();
+
 #include <shaderclass.h>
 #include <camera.h>
 #include <shapes.cpp>
@@ -49,26 +70,6 @@ float deltaTime = 0.0f; // Time between current frame and last frame
 float lastFrame = 0.0f; // Time of last frame
 
 glm::vec3 lightPos(1.2f, 1.0f, 2.0f);
-
-// exepath
-std::string getExecutableDir()
-{
-     char path[MAX_PATH];
-     DWORD length = GetModuleFileNameA(NULL, path, MAX_PATH);
-     if (length == 0 || length == MAX_PATH)
-     {
-          throw std::runtime_error("Failed to get executable path.");
-     }
-
-     std::string exePath(path);
-     size_t pos = exePath.find_last_of("\\/");
-     if (pos != std::string::npos)
-     {
-          return exePath.substr(0, pos);
-     }
-     return exePath; // fallback
-}
-std::string exeDir = getExecutableDir();
 
 INT_PTR CALLBACK DialogProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
@@ -279,8 +280,10 @@ int main()
 
      glEnable(GL_DEPTH_TEST);
 
-     Shader lightingShader((exeDir + "/shaders/vert.glsl").c_str(), (exeDir + "/shaders/frag.glsl").c_str());
-     Shader lightCubeShader((exeDir + "/shaders/vert.glsl").c_str(), (exeDir + "/shaders/lightSource-frag.glsl").c_str());
+     Shader lightingShader("/shaders/vert.glsl", "/shaders/frag.glsl");
+     Shader lightCubeShader("/shaders/vert.glsl", "/shaders/lightSource-frag.glsl");
+     Shader screenShader("/shaders/screen-vert.glsl", "/shaders/screen-frag.glsl");
+     Shader vignetteShader("/shaders/vig.vert.glsl", "/shaders/vig.frag.glsl");
 
      float vertices[] = {
           -0.5f, -0.5f, -0.5f,
@@ -441,11 +444,9 @@ int main()
      lightCubeShader.setVec3("lightColor", lightColor);
 
      // pixelation post-processing
-     Shader screenShader((exeDir + "/shaders/screen-vert.glsl").c_str(), (exeDir + "/shaders/screen-frag.glsl").c_str());
-
      const int windowWidth = 1200;
      const int windowHeight = 1000;
-     const float pixelScale = 2.5;
+     const float pixelScale = 3;
      const int lowResWidth = windowWidth / pixelScale;
      const int lowResHeight = windowHeight / pixelScale;
 
@@ -576,6 +577,15 @@ int main()
           glBindTexture(GL_TEXTURE_2D, pixelColorTexture);
           glBindVertexArray(quadVAO);
           glDrawArrays(GL_TRIANGLES, 0, 6);
+
+          //vignette
+          vignetteShader.use();
+          glEnable(GL_BLEND);
+          glBlendFunc(GL_DST_COLOR, GL_ZERO);
+          // glBlendFunc(GL_DST_COLOR, GL_DST_COLOR);
+          vignetteShader.use();
+          glDrawArrays(GL_TRIANGLES, 0, 6);
+          glDisable(GL_BLEND);
 
           float currentFrame = glfwGetTime();
           deltaTime = currentFrame - lastFrame;

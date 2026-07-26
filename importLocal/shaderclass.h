@@ -15,8 +15,12 @@ class Shader
 public:
      unsigned int ID;
      // constructor generates the shader on the fly
-     Shader(const char *vertexPath, const char *fragmentPath)
+     Shader(const std::string &vertexPath, const std::string &fragmentPath)
      {
+          std::string exeDir = getExecutableDir();
+          std::string fullVertexPath = exeDir + vertexPath;
+          std::string fullFragmentPath = exeDir + fragmentPath;
+
           // 1. retrieve the vertex/fragment source code from filePath
           std::string vertexCode;
           std::string fragmentCode;
@@ -28,8 +32,8 @@ public:
           try
           {
                // open files
-               vShaderFile.open(vertexPath);
-               fShaderFile.open(fragmentPath);
+               vShaderFile.open(fullVertexPath);
+               fShaderFile.open(fullFragmentPath);
                std::stringstream vShaderStream, fShaderStream;
                // read file's buffer contents into streams
                vShaderStream << vShaderFile.rdbuf();
