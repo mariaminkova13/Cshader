@@ -288,6 +288,7 @@ int main()
      HINSTANCE hInstance = reinterpret_cast<HINSTANCE>(GetWindowLongPtr(hwnd, GWLP_HINSTANCE));
 
      glEnable(GL_DEPTH_TEST);
+     glEnable(GL_STENCIL_TEST);
 
      Shader lightingShader("/shaders/vert.glsl", "/shaders/frag.glsl");
      Shader lightCubeShader("/shaders/vert.glsl", "/shaders/lightSource-frag.glsl");
@@ -296,6 +297,7 @@ int main()
      Shader blurShader("/shaders/effects/screen.vert.glsl", "/shaders/effects/blur.frag.glsl");
      Shader bloomBlendShader("/shaders/effects/screen.vert.glsl", "/shaders/effects/bloomBlend.frag.glsl");
      Shader vignetteShader("/shaders/effects/screen.vert.glsl", "/shaders/effects/vig.frag.glsl");
+     Shader shaderSingleColor("/shaders/vert.glsl", "/shaders/effects/singleColor.frag.glsl");
 
      glm::vec3 cubePositions[] = {
          glm::vec3(0.0f, 0.0f, -2.0f),
@@ -476,6 +478,11 @@ int main()
      pixelShader.use();
      pixelShader.setInt("screenTexture", 0);
 
+     glEnable(GL_DEPTH_TEST);
+     glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
+
+     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+
      bloomShader.use();
      bloomShader.setInt("screenTexture", 0);
 
@@ -549,7 +556,7 @@ int main()
           glViewport(0, 0, lowResWidth, lowResHeight);
           glEnable(GL_DEPTH_TEST);
           glClearColor(0.2f, 0.3f, 0.3f, 1.0f);
-          glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+          glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT| GL_STENCIL_BUFFER_BIT);
 
           glActiveTexture(GL_TEXTURE0);
           glBindTexture(GL_TEXTURE_2D, texture1);
@@ -570,15 +577,21 @@ int main()
           int projectionLoc = glGetUniformLocation(lightingShader.ID, "projection");
           glUniformMatrix4fv(projectionLoc, 1, GL_FALSE, glm::value_ptr(projection));
 
+          // write 1 into the stencil buffer wherever the outlined objects (cubes + sphere) are drawn
+          glStencilFunc(GL_ALWAYS, 1, 0xFF);
+          glStencilMask(0xFF);
+
           glBindVertexArray(cubeVAO);
 
           //the 10 cubes
+          glm::mat4 cubeModels[10];
           for (unsigned int i = 0; i < 10; i++)
           {
                glm::mat4 model = glm::mat4(1.0f);
                model = glm::translate(model, cubePositions[i]);
                float angle = 20.0f * i + (float)glfwGetTime() * 50.0f;
                model = glm::rotate(model, glm::radians(angle), glm::vec3(1.0f, 0.3f, 0.5f));
+               cubeModels[i] = model;
                lightingShader.setMat4("model", model);
 
                glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0);
@@ -590,11 +603,13 @@ int main()
           model = glm::mat4(1.0f);
           model = glm::translate(model, glm::vec3(1.0f, 0.0f, 0.0f));
           model = glm::rotate(model, glm::radians(20.0f + (float)glfwGetTime() * 50.0f), glm::vec3(1.0f, 0.3f, 0.5f));
+          glm::mat4 sphereModel = model;
           lightingShader.setMat4("model", model);
 
           glDrawElements(GL_TRIANGLES, (GLsizei)sphereIndices.size(), GL_UNSIGNED_INT, 0);
 
-          // camera
+          // camera cube is excluded from the outline, so don't let it write to the stencil buffer
+          glStencilMask(0x00);
           lightCubeShader.use();
           lightCubeShader.setMat4("projection", projection);
           lightCubeShader.setMat4("view", view);
@@ -605,6 +620,31 @@ int main()
 
           glBindVertexArray(lightCubeVAO);
           glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0);
+
+          // stencil outline: redraw the cubes + sphere slightly scaled up in a solid color, but
+          // only where the stencil buffer does NOT already hold this frame's silhouette
+          glStencilFunc(GL_NOTEQUAL, 1, 0xFF);
+          glStencilMask(0x00);
+          glDisable(GL_DEPTH_TEST);
+
+          shaderSingleColor.use();
+          shaderSingleColor.setMat4("view", view);
+          shaderSingleColor.setMat4("projection", projection);
+
+          glBindVertexArray(cubeVAO);
+          for (unsigned int i = 0; i < 10; i++)
+          {
+               shaderSingleColor.setMat4("model", glm::scale(cubeModels[i], glm::vec3(1.05f)));
+               glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0);
+          }
+
+          glBindVertexArray(sphereVAO);
+          shaderSingleColor.setMat4("model", glm::scale(sphereModel, glm::vec3(1.05f)));
+          glDrawElements(GL_TRIANGLES, (GLsizei)sphereIndices.size(), GL_UNSIGNED_INT, 0);
+
+          glStencilMask(0xFF);
+          glStencilFunc(GL_ALWAYS, 1, 0xFF);
+          glEnable(GL_DEPTH_TEST);
 
           // blit the low-res scene, upscaled with nearest filtering (= pixelated), into the HDR
           // buffer while extracting the bright areas into colorBuffers[1] for bloom
