@@ -269,9 +269,10 @@ int bloomStrength = 50;
 
 float sceneExposureMultiplier = 1.0; 
 int adjSpeed = 1.0;
-float sceneExposureRangeMin = 0.2;
-float sceneExposureRangeMax = 1.5;
+glm::vec2 sceneExposureRange (0.2, 1.5);
 float sceneExposure = 1.1;
+float ambientBrightness = 0.2;
+glm::vec3 fogColor (0.5f, 0.5f, 0.6f);
 
 int main()
 {
@@ -324,11 +325,11 @@ int main()
      Shader lightingShader("/shaders/vert.glsl", "/shaders/frag.glsl");
      Shader lightCubeShader("/shaders/vert.glsl", "/shaders/lightSource-frag.glsl");
      Shader pixelShader("/shaders/effects/screen.vert.glsl", "/shaders/effects/pixel.frag.glsl");
-     Shader bloomShader("/shaders/effects/screen.vert.glsl", "/shaders/effects/bloom.frag.glsl");
+     Shader bloomShader("/shaders/effects/screen.vert.glsl", "/shaders/effects/hdr/bloom.frag.glsl");
      Shader blurShader("/shaders/effects/screen.vert.glsl", "/shaders/effects/blur.frag.glsl");
-     Shader bloomBlendShader("/shaders/effects/screen.vert.glsl", "/shaders/effects/bloomBlend.frag.glsl");
+     Shader bloomBlendShader("/shaders/effects/screen.vert.glsl", "/shaders/effects/hdr/bloomBlend.frag.glsl");
      Shader vignetteShader("/shaders/effects/screen.vert.glsl", "/shaders/effects/vig.frag.glsl");
-     Shader outlineShader("/shaders/effects/outline.vert.glsl", "/shaders/effects/singleColor.frag.glsl");
+     Shader outlineShader("/shaders/effects/outline/outline.vert.glsl", "/shaders/effects/outline/singleColor.frag.glsl");
 
      glm::vec3 cubePositions[] = {
          glm::vec3(0.0f, 0.0f, -2.0f),
@@ -435,7 +436,7 @@ int main()
      stbi_image_free(data);
 
      lightingShader.use();
-     lightingShader.setVec3("fogColor", 0.5f, 0.5f, 0.6f);
+     lightingShader.setVec3("fogColor", fogColor);
 
      const float frustrumNear = 0.1f;
      const float frustrumFar = 100.0f;
@@ -448,7 +449,7 @@ int main()
      glm::vec3 lightColor(1.0f, 1.0f, 1.0f);
      lightingShader.setVec3("objectColor", 0.3f, 0.3f, 0.3f);
      lightingShader.setVec3("ambientColor", 0.0f, 0.0f, 1.0f);
-     lightingShader.setFloat("ambientBrightness", 0.2);
+     lightingShader.setFloat("ambientBrightness", ambientBrightness);
      lightingShader.setVec3("lightColor", lightColor);
      lightingShader.setVec3("light.position", lightPos);
      lightingShader.setFloat("light.constant", 1.0f);
@@ -661,13 +662,17 @@ int main()
           // already hold this frame's silhouette
           glStencilFunc(GL_NOTEQUAL, 1, 0xFF);
           glStencilMask(0x00);
-          glDisable(GL_DEPTH_TEST);
-
+          // depth test stays on: the outline only shifts x/y in screen space (see
+          // outline-vert.glsl), so its depth still matches the surface it came from,
+          // which lets nearer objects like the light cube correctly occlude it
           outlineShader.use();
           outlineShader.setMat4("view", view);
           outlineShader.setMat4("projection", projection);
           outlineShader.setVec2("viewportSize", glm::vec2((float)lowResWidth, (float)lowResHeight));
           outlineShader.setFloat("outlineWidthPixels", outlineWidthPixels);
+          outlineShader.setVec2("nearFar", frustrumNear, frustrumFar);
+          outlineShader.setVec3("fogColor", fogColor);
+          outlineShader.setFloat("ambientBrightness", ambientBrightness);
 
           glBindVertexArray(cubeVAO);
           for (unsigned int i = 0; i < 10; i++)
@@ -682,7 +687,6 @@ int main()
 
           glStencilMask(0xFF);
           glStencilFunc(GL_ALWAYS, 1, 0xFF);
-          glEnable(GL_DEPTH_TEST);
 
           // blit the low-res scene, upscaled with nearest filtering (= pixelated), into the HDR
           // buffer while extracting the bright areas into colorBuffers[1] for bloom
@@ -727,7 +731,7 @@ int main()
 
           // const float adjSpeed = 0.05f;
           // sceneExposure = glm::mix(sceneExposure, 0.5f / lum * sceneExposureMultiplier, adjSpeed); // Gradually adjust the exposure
-          // sceneExposure = glm::clamp(sceneExposure, sceneExposureRangeMin, sceneExposureRangeMax);  // Don't let it go over or under a specified min/max range
+          // sceneExposure = glm::clamp(sceneExposure, sceneExposureRange.x, sceneExposureRange.y);  // Don't let it go over or under a specified min/max range
 
           bloomBlendShader.use();
           bloomBlendShader.setFloat("uExposure", sceneExposure);

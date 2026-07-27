@@ -2,12 +2,9 @@
 
 #version 460
 layout (location = 0) out vec4 FragColor;
-
-uniform sampler2D screenTexture;
-
 in vec3 vertexColor;
-uniform vec3 fogColor;
 
+uniform vec3 fogColor;
 uniform float ambientBrightness;
 uniform vec2 nearFar;
 float near = nearFar.x;
