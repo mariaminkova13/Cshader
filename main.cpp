@@ -282,7 +282,7 @@ int main()
      glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
 
      // glfw window creation
-     GLFWwindow *window = glfwCreateWindow(1200, 1000, "sadgrl_07's awesome stylized shader", NULL, NULL);
+     GLFWwindow *window = glfwCreateWindow(1200, 1000, "𝖘𝖆𝖉𝖌𝖗𝖑_𝟎𝟕'𝖘 𝖇𝖊𝖆𝖚𝖙𝖎𝖋𝖚𝖑 𝖘𝖙𝖞𝖑𝖎𝖟𝖊𝖉 𝖘𝖍𝖆𝖉𝖊𝖗", NULL, NULL);
      if (window == NULL)
      {
           std::cout << "Failed to create GLFW window" << std::endl;
@@ -446,7 +446,7 @@ int main()
      lightingShader.setInt("texture2", 1);
 
      // glm::vec3 lightColor(0.8f, 0.75f, 0.663f);
-     glm::vec3 lightColor(1.0f, 1.0f, 1.0f);
+     glm::vec3 lightColor(2.0f, 2.0f, 2.0f);
      lightingShader.setVec3("objectColor", 0.3f, 0.3f, 0.3f);
      lightingShader.setVec3("ambientColor", 0.0f, 0.0f, 1.0f);
      lightingShader.setFloat("ambientBrightness", ambientBrightness);
