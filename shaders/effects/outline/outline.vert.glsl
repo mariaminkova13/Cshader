@@ -7,6 +7,8 @@ uniform mat4 projection;
 
 uniform vec2 viewportSize;
 uniform float outlineWidthPixels;
+//todo outline objects (based on high enough contrast in depth buffer?)
+//todo outline inner edges based on high enough contrast in normals buffer
 
 void main()
 {
@@ -20,8 +22,7 @@ void main()
     vec3 viewNormal = normalize(mat3(modelView) * expandDir);
     vec2 screenDir = (projection * vec4(viewNormal, 0.0)).xy;
     // near silhouette edges facing straight at/away from the camera, screenDir
-    // can collapse to ~0; normalizing that would produce NaN and blow up the
-    // vertex position, so just skip the push for those vertices instead
+    // can collapse to ~0; normalizing that would produce NaN and blow up the vertex position, so just skip the push for those vertices instead
     vec2 screenNormal = (dot(screenDir, screenDir) > 1e-10) ? normalize(screenDir) : vec2(0.0);
 
     // push the silhouette outward by a constant number of pixels: multiplying

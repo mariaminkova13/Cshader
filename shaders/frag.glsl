@@ -10,7 +10,7 @@ uniform vec2 nearFar;
 float near = nearFar.x;
 float far = nearFar.y;
 
-uniform float fogDistance = 20.0; // world-space distance at which fog reaches fully opaque; raise to slow the fade
+uniform float fogDistance;
 vec3 fogColorAdjusted = fogColor * min(ambientBrightness * 4.5, 1.1);
 
 float LinearizeDepth(float depth)

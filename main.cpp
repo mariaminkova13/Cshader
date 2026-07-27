@@ -264,8 +264,7 @@ void makeTexture(const char *path)
      stbi_image_free(data);
 }
 
-int bloomStrength = 50;
-//TODO change bloom radius a different way that won't affect performance so much with high values
+int bloomBlurIterations = 50;
 
 float sceneExposureMultiplier = 1.0; 
 int adjSpeed = 1.0;
@@ -273,6 +272,11 @@ glm::vec2 sceneExposureRange (0.2, 1.5);
 float sceneExposure = 1.1;
 float ambientBrightness = 0.2;
 glm::vec3 fogColor (0.5f, 0.5f, 0.6f);
+float fogDistance = 20.0;
+
+//TODO prevent overdraw with z-prepass or deferred rendering
+//TODO dither or blue noise ssao
+//TODO ssao
 
 int main()
 {
@@ -437,6 +441,7 @@ int main()
 
      lightingShader.use();
      lightingShader.setVec3("fogColor", fogColor);
+     lightingShader.setFloat("fogDistance", fogDistance);
 
      const float frustrumNear = 0.1f;
      const float frustrumFar = 100.0f;
@@ -673,6 +678,7 @@ int main()
           outlineShader.setVec2("nearFar", frustrumNear, frustrumFar);
           outlineShader.setVec3("fogColor", fogColor);
           outlineShader.setFloat("ambientBrightness", ambientBrightness);
+          outlineShader.setFloat("fogDistance", fogDistance);
 
           glBindVertexArray(cubeVAO);
           for (unsigned int i = 0; i < 10; i++)
@@ -703,7 +709,7 @@ int main()
           // blur the bright-pass buffer back and forth across the ping-pong buffers
           bool horizontal = true, first_iteration = true;
           blurShader.use();
-          for (unsigned int i = 0; i < bloomStrength; i++)
+          for (unsigned int i = 0; i < bloomBlurIterations; i++)
           {
                glBindFramebuffer(GL_FRAMEBUFFER, pingpongFBO[horizontal]);
                blurShader.setInt("horizontal", horizontal);
