@@ -46,7 +46,7 @@ echo Compiling...
     -I"%PROJ%include" ^
     -I"%PROJ%importLocal" ^
     -L"%LIB%" ^
-    -lglfw3 -lopengl32 -lgdi32 -luser32 -lshell32 ^
+    -lglfw3 -lopengl32 -lgdi32 -luser32 -lshell32 -lwinmm ^
     -static-libgcc -static-libstdc++ ^
     -o "%OUT%" 2>&1
 
@@ -63,6 +63,7 @@ if errorlevel 1 (
     echo Copying Assets...
     xcopy /E /I /Y "%PROJ%textures" "%PROJ%bin\textures" >nul
     xcopy /E /I /Y "%PROJ%shaders" "%PROJ%bin\shaders" >nul
+    xcopy /E /I /Y "%PROJ%sound" "%PROJ%bin\sound" >nul
 )
 
 endlocal

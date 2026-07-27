@@ -22,6 +22,11 @@ float LinearizeDepth(float depth)
 void main()
 {
     FragColor = vec4(vertexColor, 1.0);
+    // float sheen = pow(1 - cos(direction), 5); //sheen for very grazing angles. make this vary by material
+    //https://www.youtube.com/watch?v=KkOkx0FiHDA 26:46
+    //TODO anisotropic specular
+    float sheen = 0.0;
+    FragColor.rgb = FragColor.rgb + sheen;
 
     //fog
     float fogFactor = clamp(LinearizeDepth(gl_FragCoord.z) / fogDistance, 0.0, 1.0);

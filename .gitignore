@@ -1,5 +1,6 @@
 include/glm
 bin
 textures
+sound
 glad.c
 .vscode

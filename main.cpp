@@ -3,6 +3,9 @@
 #include <fstream>
 #include <cstdio>
 
+#include <string>
+// using namespace std
+
 #include <glad.h>
 #include <GLFW/glfw3.h>
 
@@ -15,6 +18,9 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
+
+#include <cstdlib>
+#include <ctime>
 
 #define STB_IMAGE_IMPLEMENTATION
 #include "stb_image.h"
@@ -63,7 +69,7 @@ void RenderQuad()
 #define IDM_fog 1001
 #define IDM_vig 1002
 #define IDM_bloom 1003
-#define IDM_3 1004
+#define IDM_pixel 1004
 #define IDM_4 1005
 #define IDM_lighting 1006
 
@@ -177,16 +183,54 @@ bool findMenuText(HMENU hMenu, UINT id, wchar_t *buf, int bufSize)
      return false;
 }
 
+HWND hwnd;
+std::string songPaths[6] = {"departure.mp3", "echoes fade.mp3", "is gone....mp3", "Level 1205.1.mp3", "prince of darkness.mp3", "Save Room.mp3"};
+std::string currentSongPath;
+std::string songsLocation = "/sound/";
+
+void playRandomSong()
+{
+     currentSongPath = songPaths[rand() % std::size(songPaths)];
+     // TODO prevent playing the same twice in a row by saving prevsongpath and availablearray which is songpaths minus prev
+
+     std::string openCommand = "open \"" + exeDir + songsLocation + currentSongPath + "\" type mpegvideo alias bgmusic";
+     DWORD openResult = mciSendStringA(openCommand.c_str(), NULL, 0, NULL);
+     std::cerr << "Now playing: " << currentSongPath;
+     if (openResult != 0)
+     {
+          char mciError[256];
+          mciGetErrorStringA(openResult, mciError, sizeof(mciError));
+          std::cerr << "Error: Could not open sound: " << mciError << std::endl;
+          return;
+     }
+
+     DWORD playResult = mciSendStringA("play bgmusic notify", NULL, 0, hwnd);
+     if (playResult != 0)
+     {
+          char mciError[256];
+          mciGetErrorStringA(playResult, mciError, sizeof(mciError));
+          std::cerr << "Error: Could not play sound: " << mciError << std::endl;
+     }
+}
+
 LRESULT CALLBACK
 WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
      switch (msg)
      {
      case WM_GETMINMAXINFO: // minimum size
+     {
           MINMAXINFO *mmi = (MINMAXINFO *)lParam;
           mmi->ptMinTrackSize.x = 1200;
           mmi->ptMinTrackSize.y = 1000;
           return 0;
+     }
+     case MM_MCINOTIFY:
+          if (wParam == MCI_NOTIFY_SUCCESSFUL)
+          {
+               playRandomSong();
+          }
+          break;
      }
      if (msg == WM_COMMAND)
      {
@@ -206,6 +250,7 @@ WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
           case IDM_bloom:
           case IDM_vig:
           case IDM_lighting:
+          case IDM_pixel:
           {
                wchar_t menuText[256] = L"Settings";
                findMenuText(GetMenu(hwnd), id, menuText, 256);
@@ -237,10 +282,11 @@ void attachMenu(HWND hwnd)
      AppendMenuW(menubar, MF_STRING, IDM_lighting, L"Lighting");
      AppendMenuW(menubar, MF_POPUP, IDM_fog, L"Fog");
      AppendMenuW(menubar, MF_POPUP, (UINT_PTR)subMenu, L"Post-Processing");
+     AppendMenuW(subMenu, MF_STRING, IDM_pixel, L"Resolution");
      AppendMenuW(subMenu, MF_STRING, IDM_vig, L"Vignette");
-     AppendMenuW(subMenu, MF_STRING, IDM_3, L"Darkness Effects");
+     // AppendMenuW(subMenu, MF_STRING, IDM_3, L"Darkness Effects");
      AppendMenuW(subMenu, MF_STRING, IDM_bloom, L"Bloom");
-     AppendMenuW(subMenu, MF_STRING, IDM_3, L"Chromatic Aberration");
+     // AppendMenuW(subMenu, MF_STRING, IDM_3, L"Chromatic Aberration");
 
      SetMenu(hwnd, menubar);
 
@@ -264,7 +310,7 @@ void makeTexture(const char *path)
      stbi_image_free(data);
 }
 
-int bloomBlurIterations = 50;
+int bloomBlurIterations = 100;
 
 float sceneExposureMultiplier = 1.0; 
 int adjSpeed = 1.0;
@@ -275,11 +321,13 @@ glm::vec3 fogColor (0.5f, 0.5f, 0.6f);
 float fogDistance = 20.0;
 
 //TODO prevent overdraw with z-prepass or deferred rendering
-//TODO dither or blue noise ssao
 //TODO ssao
+//TODO IGN low step count raymarching (volumetric lighting)
 
 int main()
 {
+     srand(time(0));
+
      glfwInit();
      glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
      glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 6);
@@ -307,7 +355,7 @@ int main()
      }
 
      // menu
-     HWND hwnd = glfwGetWin32Window(window);
+     hwnd = glfwGetWin32Window(window);
 
      RECT clientRect;
      if (GetClientRect(hwnd, &clientRect))
@@ -318,7 +366,9 @@ int main()
      else
      {
           std::cerr << "Failed to get client rect.\n";
-     }
+     };
+
+     playRandomSong();
 
      attachMenu(hwnd);
      HINSTANCE hInstance = reinterpret_cast<HINSTANCE>(GetWindowLongPtr(hwnd, GWLP_HINSTANCE));
@@ -465,9 +515,9 @@ int main()
      lightCubeShader.setVec3("lightColor", lightColor);
 
      // pixelation post-processing
-     const float pixelScale = 3;
-     const int lowResWidth = SCR_WIDTH / pixelScale;
-     const int lowResHeight = SCR_HEIGHT / pixelScale;
+     float pixelScale = 2;
+     int lowResWidth = SCR_WIDTH / pixelScale;
+     int lowResHeight = SCR_HEIGHT / pixelScale;
 
      float quadVertices[] = {
           // positions   // texCoords
@@ -667,6 +717,29 @@ int main()
           // already hold this frame's silhouette
           glStencilFunc(GL_NOTEQUAL, 1, 0xFF);
           glStencilMask(0x00);
+
+          //ssao
+          // glGenTextures(1, &gPosition);
+          // glBindTexture(GL_TEXTURE_2D, gPosition);
+          // glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, SCR_WIDTH, SCR_HEIGHT, 0, GL_RGBA, GL_FLOAT, NULL);
+          // glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+          // glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+          // glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+          // glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+          // std::uniform_real_distribution<float> randomFloats(0.0, 1.0); // random floats between [0.0, 1.0]
+          // std::default_random_engine generator;
+          // std::vector<glm::vec3> ssaoKernel;
+          // for (unsigned int i = 0; i < 64; ++i)
+          // {
+          //      glm::vec3 sample(
+          //          randomFloats(generator) * 2.0 - 1.0,
+          //          randomFloats(generator) * 2.0 - 1.0,
+          //          randomFloats(generator));
+          //      sample = glm::normalize(sample);
+          //      sample *= randomFloats(generator);
+          //      ssaoKernel.push_back(sample);
+          // }
+
           // depth test stays on: the outline only shifts x/y in screen space (see
           // outline-vert.glsl), so its depth still matches the surface it came from,
           // which lets nearer objects like the light cube correctly occlude it
@@ -782,6 +855,8 @@ int main()
      glDeleteTextures(2, colorBuffers);
      glDeleteFramebuffers(2, pingpongFBO);
      glDeleteTextures(2, pingpongBuffer);
+
+     mciSendStringA("close bgmusic", NULL, 0, NULL);
 
      glfwTerminate();
      return 0;

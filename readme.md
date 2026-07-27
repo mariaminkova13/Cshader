@@ -1,7 +1,5 @@
 # Lighting
-- Gouraud (per-vertex)
-- Ambient light
-- Diffuse light
+- Gouraud (per-vertex) ambient & diffuse
 - Attenuation
 
 # Post-processing:
