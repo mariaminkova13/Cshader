@@ -44,8 +44,6 @@ std::string exeDir = getExecutableDir();
 #include <camera.h>
 #include <shapes.h>
 
-const float gamma = 1.5;
-
 // TODO: do as resize?
 // TODO fix stretching
 // TODO move window creation stuff to another .cpp or .h?
@@ -254,6 +252,14 @@ void makeTexture(const char *path)
      stbi_image_free(data);
 }
 
+int bloomStrength = 50;
+//TODO change bloom radius a different way that won't affect performance so much with high values
+
+float sceneExposureMultiplie = 1.0; 
+int adjSpeed = 1.0;
+float sceneExposureRangeMin = 0.2;
+float sceneExposureRangeMax = 1.5;
+
 int main()
 {
      glfwInit();
@@ -404,7 +410,6 @@ int main()
      stbi_image_free(data);
 
      lightingShader.use();
-     lightingShader.setFloat("gamma", gamma);
      lightingShader.setVec3("fogColor", 0.5f, 0.5f, 0.6f);
 
      const float frustrumNear = 0.1f;
@@ -490,7 +495,6 @@ int main()
      blurShader.setInt("image", 0);
 
      bloomBlendShader.use();
-     bloomBlendShader.setFloat("gamma", gamma);
      bloomBlendShader.setInt("scene", 0);
      bloomBlendShader.setInt("bloomBlur", 1);
 
@@ -541,6 +545,9 @@ int main()
                std::cout << "ERROR: pingpong framebuffer is not complete!" << std::endl;
      }
      glBindFramebuffer(GL_FRAMEBUFFER, 0);
+
+     //TODO do outlines after pixelation, so they are higher resolution?
+     const float outlineScale = 1.015f;
 
      // render loop
      while (!glfwWindowShouldClose(window))
@@ -634,12 +641,12 @@ int main()
           glBindVertexArray(cubeVAO);
           for (unsigned int i = 0; i < 10; i++)
           {
-               shaderSingleColor.setMat4("model", glm::scale(cubeModels[i], glm::vec3(1.05f)));
+               shaderSingleColor.setMat4("model", glm::scale(cubeModels[i], glm::vec3(outlineScale)));
                glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0);
           }
 
           glBindVertexArray(sphereVAO);
-          shaderSingleColor.setMat4("model", glm::scale(sphereModel, glm::vec3(1.05f)));
+          shaderSingleColor.setMat4("model", glm::scale(sphereModel, glm::vec3(outlineScale)));
           glDrawElements(GL_TRIANGLES, (GLsizei)sphereIndices.size(), GL_UNSIGNED_INT, 0);
 
           glStencilMask(0xFF);
@@ -660,9 +667,8 @@ int main()
 
           // blur the bright-pass buffer back and forth across the ping-pong buffers
           bool horizontal = true, first_iteration = true;
-          int amount = 10;
           blurShader.use();
-          for (unsigned int i = 0; i < amount; i++)
+          for (unsigned int i = 0; i < bloomStrength; i++)
           {
                glBindFramebuffer(GL_FRAMEBUFFER, pingpongFBO[horizontal]);
                blurShader.setInt("horizontal", horizontal);
@@ -678,6 +684,21 @@ int main()
           glBindFramebuffer(GL_FRAMEBUFFER, 0);
           glViewport(0, 0, windowWidth, windowHeight);
           glClear(GL_COLOR_BUFFER_BIT);
+
+          // slow eye adaptation
+          // glActiveTexture(GL_TEXTURE0);
+          // glBindTexture(GL_TEXTURE_2D, screenTexture);
+
+          //      glGenerateMipmap(GL_TEXTURE_2D); // Generate mipmaps every frame
+          //      glm::vec3 luminescence;
+          //      glGetTexImage(GL_TEXTURE_2D, 10, GL_RGB, GL_FLOAT, &luminescence);                                // Read the value from the lowest mip level
+          //      const float lum = 0.2126f * luminescence.r + 0.7152f * luminescence.g + 0.0722f * luminescence.b; // Calculate a weighted average
+
+          //      const float adjSpeed = 0.05f;
+          //      float sceneExposure = glm::lerp(sceneExposure, 0.5f / lum * sceneExposureMultiplier, adjSpeed); // Gradually adjust the exposure
+          //      sceneExposure = glm::clamp(sceneExposure, sceneExposureRangeMin, sceneExposureRangeMax);  // Don't let it go over or under a specified min/max range
+
+          //      bloomBlendShader.setFloat("uExposure", sceneExposure);
 
           bloomBlendShader.use();
           glActiveTexture(GL_TEXTURE0);

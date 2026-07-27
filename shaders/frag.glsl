@@ -24,7 +24,6 @@ float LinearizeDepth(float depth)
 void main()
 {
     FragColor = vec4(vertexColor, 1.0);
-    FragColor.rgb = pow(FragColor.rgb, vec3(1.0/gamma)); //gamma correction
 
     //fog
     float fogFactor = clamp(LinearizeDepth(gl_FragCoord.z) / fogDistance, 0.0, 1.0);
