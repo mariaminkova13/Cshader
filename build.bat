@@ -65,5 +65,4 @@ if errorlevel 1 (
     xcopy /E /I /Y "%PROJ%shaders" "%PROJ%bin\shaders" >nul
 )
 
-pause
 endlocal

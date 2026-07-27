@@ -7,6 +7,7 @@ uniform sampler2D image;
   
 uniform bool horizontal;
 uniform float gaussWeight[5] = float[] (0.227027, 0.1945946, 0.1216216, 0.054054, 0.016216);
+int radius = gaussWeight.length();
 
 void main()
 {             
@@ -14,7 +15,7 @@ void main()
     vec3 result = texture(image, TexCoords).rgb * gaussWeight[0]; // current fragment's contribution
     if(horizontal)
     {
-        for(int i = 1; i < 5; ++i)
+        for(int i = 1; i < radius; ++i)
         {
             result += texture(image, TexCoords + vec2(tex_offset.x * i, 0.0)).rgb * gaussWeight[i];
             result += texture(image, TexCoords - vec2(tex_offset.x * i, 0.0)).rgb * gaussWeight[i];
@@ -22,7 +23,7 @@ void main()
     }
     else
     {
-        for(int i = 1; i < 5; ++i)
+        for(int i = 1; i < radius; ++i)
         {
             result += texture(image, TexCoords + vec2(0.0, tex_offset.y * i)).rgb * gaussWeight[i];
             result += texture(image, TexCoords - vec2(0.0, tex_offset.y * i)).rgb * gaussWeight[i];

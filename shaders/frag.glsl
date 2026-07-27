@@ -6,14 +6,15 @@ layout (location = 0) out vec4 FragColor;
 uniform sampler2D screenTexture;
 
 in vec3 vertexColor;
-uniform float gamma = 1.5;
 uniform vec3 fogColor;
 
+uniform float ambientBrightness;
 uniform vec2 nearFar;
 float near = nearFar.x;
 float far = nearFar.y;
 
 uniform float fogDistance = 20.0; // world-space distance at which fog reaches fully opaque; raise to slow the fade
+vec3 fogColorAdjusted = fogColor * min(ambientBrightness * 4.5, 1.1);
 
 float LinearizeDepth(float depth)
 {
@@ -27,5 +28,5 @@ void main()
 
     //fog
     float fogFactor = clamp(LinearizeDepth(gl_FragCoord.z) / fogDistance, 0.0, 1.0);
-    FragColor.rgb = mix(FragColor.rgb, fogColor, fogFactor);
+    FragColor.rgb = mix(FragColor.rgb, fogColorAdjusted, fogFactor);
 }

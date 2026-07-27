@@ -180,6 +180,14 @@ bool findMenuText(HMENU hMenu, UINT id, wchar_t *buf, int bufSize)
 LRESULT CALLBACK
 WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
+     switch (msg)
+     {
+     case WM_GETMINMAXINFO: // minimum size
+          MINMAXINFO *mmi = (MINMAXINFO *)lParam;
+          mmi->ptMinTrackSize.x = 1200;
+          mmi->ptMinTrackSize.y = 1000;
+          return 0;
+     }
      if (msg == WM_COMMAND)
      {
           HINSTANCE hInstance = reinterpret_cast<HINSTANCE>(GetWindowLongPtr(hwnd, GWLP_HINSTANCE));
@@ -211,9 +219,13 @@ WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
      return CallWindowProc(g_prevWndProc, hwnd, msg, wParam, lParam);
 }
 
+int SCR_WIDTH, SCR_HEIGHT;
+
 void framebuffer_size_callback(GLFWwindow *window, int width, int height)
 {
      glViewport(0, 0, width, height);
+     SCR_WIDTH = width;
+     SCR_HEIGHT = height;
 }
 
 void attachMenu(HWND hwnd)
@@ -255,10 +267,11 @@ void makeTexture(const char *path)
 int bloomStrength = 50;
 //TODO change bloom radius a different way that won't affect performance so much with high values
 
-float sceneExposureMultiplie = 1.0; 
+float sceneExposureMultiplier = 1.0; 
 int adjSpeed = 1.0;
 float sceneExposureRangeMin = 0.2;
 float sceneExposureRangeMax = 1.5;
+float sceneExposure = 1.1;
 
 int main()
 {
@@ -290,6 +303,18 @@ int main()
 
      // menu
      HWND hwnd = glfwGetWin32Window(window);
+
+     RECT clientRect;
+     if (GetClientRect(hwnd, &clientRect))
+     {
+          SCR_WIDTH = clientRect.right - clientRect.left;
+          SCR_HEIGHT = clientRect.bottom - clientRect.top;
+     }
+     else
+     {
+          std::cerr << "Failed to get client rect.\n";
+     }
+
      attachMenu(hwnd);
      HINSTANCE hInstance = reinterpret_cast<HINSTANCE>(GetWindowLongPtr(hwnd, GWLP_HINSTANCE));
 
@@ -303,7 +328,7 @@ int main()
      Shader blurShader("/shaders/effects/screen.vert.glsl", "/shaders/effects/blur.frag.glsl");
      Shader bloomBlendShader("/shaders/effects/screen.vert.glsl", "/shaders/effects/bloomBlend.frag.glsl");
      Shader vignetteShader("/shaders/effects/screen.vert.glsl", "/shaders/effects/vig.frag.glsl");
-     Shader shaderSingleColor("/shaders/vert.glsl", "/shaders/effects/singleColor.frag.glsl");
+     Shader outlineShader("/shaders/effects/outline.vert.glsl", "/shaders/effects/singleColor.frag.glsl");
 
      glm::vec3 cubePositions[] = {
          glm::vec3(0.0f, 0.0f, -2.0f),
@@ -419,9 +444,11 @@ int main()
      glUniform1i(glGetUniformLocation(lightingShader.ID, "texture1"), 0);
      lightingShader.setInt("texture2", 1);
 
-     glm::vec3 lightColor(0.8f, 0.75f, 0.663f);
+     // glm::vec3 lightColor(0.8f, 0.75f, 0.663f);
+     glm::vec3 lightColor(1.0f, 1.0f, 1.0f);
      lightingShader.setVec3("objectColor", 0.3f, 0.3f, 0.3f);
      lightingShader.setVec3("ambientColor", 0.0f, 0.0f, 1.0f);
+     lightingShader.setFloat("ambientBrightness", 0.2);
      lightingShader.setVec3("lightColor", lightColor);
      lightingShader.setVec3("light.position", lightPos);
      lightingShader.setFloat("light.constant", 1.0f);
@@ -432,11 +459,9 @@ int main()
      lightCubeShader.setVec3("lightColor", lightColor);
 
      // pixelation post-processing
-     const int windowWidth = 1200;
-     const int windowHeight = 1000;
      const float pixelScale = 3;
-     const int lowResWidth = windowWidth / pixelScale;
-     const int lowResHeight = windowHeight / pixelScale;
+     const int lowResWidth = SCR_WIDTH / pixelScale;
+     const int lowResHeight = SCR_HEIGHT / pixelScale;
 
      float quadVertices[] = {
           // positions   // texCoords
@@ -508,7 +533,7 @@ int main()
      {
           glBindTexture(GL_TEXTURE_2D, colorBuffers[i]);
           glTexImage2D(
-              GL_TEXTURE_2D, 0, GL_RGBA16F, windowWidth, windowHeight, 0, GL_RGBA, GL_FLOAT, NULL);
+              GL_TEXTURE_2D, 0, GL_RGBA16F, SCR_WIDTH, SCR_HEIGHT, 0, GL_RGBA, GL_FLOAT, NULL);
           glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
           glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
           glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
@@ -533,7 +558,7 @@ int main()
           glBindFramebuffer(GL_FRAMEBUFFER, pingpongFBO[i]);
           glBindTexture(GL_TEXTURE_2D, pingpongBuffer[i]);
           glTexImage2D(
-              GL_TEXTURE_2D, 0, GL_RGBA16F, windowWidth, windowHeight, 0, GL_RGBA, GL_FLOAT, NULL);
+              GL_TEXTURE_2D, 0, GL_RGBA16F, SCR_WIDTH, SCR_HEIGHT, 0, GL_RGBA, GL_FLOAT, NULL);
           glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
           glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
           glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
@@ -546,8 +571,7 @@ int main()
      }
      glBindFramebuffer(GL_FRAMEBUFFER, 0);
 
-     //TODO do outlines after pixelation, so they are higher resolution?
-     const float outlineScale = 1.015f;
+     const float outlineWidthPixels = 1.0f;
 
      // render loop
      while (!glfwWindowShouldClose(window))
@@ -562,8 +586,12 @@ int main()
           glBindFramebuffer(GL_FRAMEBUFFER, pixelFBO);
           glViewport(0, 0, lowResWidth, lowResHeight);
           glEnable(GL_DEPTH_TEST);
-          glClearColor(0.2f, 0.3f, 0.3f, 1.0f);
-          glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT| GL_STENCIL_BUFFER_BIT);
+          glClearColor(0.286f, 0.369f, 0.361f, 1.0f); // bgcolor
+          glClearColor(0.31f, 0.49f, 0.463f, 1.0f);
+          // TODO why desaturated
+          //  glClearColor(0.0f, 0.0f, 0.0f, 1.0f); // bgcolor
+          // TODO make the ambient light based on this
+           glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
 
           glActiveTexture(GL_TEXTURE0);
           glBindTexture(GL_TEXTURE_2D, texture1);
@@ -575,7 +603,7 @@ int main()
           glm::mat4 view = camera.GetViewMatrix();
           glm::mat4 model = glm::mat4(1.0f);
 
-          glm::mat4 projection = glm::perspective(glm::radians(camera.Zoom), static_cast<float>(windowWidth / windowHeight), frustrumNear, frustrumFar);
+          glm::mat4 projection = glm::perspective(glm::radians(camera.Zoom), static_cast<float>(SCR_WIDTH / SCR_HEIGHT), frustrumNear, frustrumFar);
 
           int modelLoc = glGetUniformLocation(lightingShader.ID, "model");
           glUniformMatrix4fv(modelLoc, 1, GL_FALSE, glm::value_ptr(model));
@@ -628,25 +656,28 @@ int main()
           glBindVertexArray(lightCubeVAO);
           glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0);
 
-          // stencil outline: redraw the cubes + sphere slightly scaled up in a solid color, but
-          // only where the stencil buffer does NOT already hold this frame's silhouette
+          // stencil outline: redraw the cubes + sphere in a solid color, pushed outward in
+          // screen space by outline-vert.glsl, but only where the stencil buffer does NOT
+          // already hold this frame's silhouette
           glStencilFunc(GL_NOTEQUAL, 1, 0xFF);
           glStencilMask(0x00);
           glDisable(GL_DEPTH_TEST);
 
-          shaderSingleColor.use();
-          shaderSingleColor.setMat4("view", view);
-          shaderSingleColor.setMat4("projection", projection);
+          outlineShader.use();
+          outlineShader.setMat4("view", view);
+          outlineShader.setMat4("projection", projection);
+          outlineShader.setVec2("viewportSize", glm::vec2((float)lowResWidth, (float)lowResHeight));
+          outlineShader.setFloat("outlineWidthPixels", outlineWidthPixels);
 
           glBindVertexArray(cubeVAO);
           for (unsigned int i = 0; i < 10; i++)
           {
-               shaderSingleColor.setMat4("model", glm::scale(cubeModels[i], glm::vec3(outlineScale)));
+               outlineShader.setMat4("model", cubeModels[i]);
                glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0);
           }
 
           glBindVertexArray(sphereVAO);
-          shaderSingleColor.setMat4("model", glm::scale(sphereModel, glm::vec3(outlineScale)));
+          outlineShader.setMat4("model", sphereModel);
           glDrawElements(GL_TRIANGLES, (GLsizei)sphereIndices.size(), GL_UNSIGNED_INT, 0);
 
           glStencilMask(0xFF);
@@ -656,7 +687,7 @@ int main()
           // blit the low-res scene, upscaled with nearest filtering (= pixelated), into the HDR
           // buffer while extracting the bright areas into colorBuffers[1] for bloom
           glBindFramebuffer(GL_FRAMEBUFFER, hdrFBO);
-          glViewport(0, 0, windowWidth, windowHeight);
+          glViewport(0, 0, SCR_WIDTH, SCR_HEIGHT);
           glDisable(GL_DEPTH_TEST);
           glClear(GL_COLOR_BUFFER_BIT);
 
@@ -682,37 +713,34 @@ int main()
 
           // composite the scene + blurred bloom back onto the screen
           glBindFramebuffer(GL_FRAMEBUFFER, 0);
-          glViewport(0, 0, windowWidth, windowHeight);
+          glViewport(0, 0, SCR_WIDTH, SCR_HEIGHT);
           glClear(GL_COLOR_BUFFER_BIT);
 
-          // slow eye adaptation
+          // slow eye adaptation FIXME
           // glActiveTexture(GL_TEXTURE0);
-          // glBindTexture(GL_TEXTURE_2D, screenTexture);
+          // glBindTexture(GL_TEXTURE_2D, colorBuffers[0]);
 
-          //      glGenerateMipmap(GL_TEXTURE_2D); // Generate mipmaps every frame
-          //      glm::vec3 luminescence;
-          //      glGetTexImage(GL_TEXTURE_2D, 10, GL_RGB, GL_FLOAT, &luminescence);                                // Read the value from the lowest mip level
-          //      const float lum = 0.2126f * luminescence.r + 0.7152f * luminescence.g + 0.0722f * luminescence.b; // Calculate a weighted average
+          // glGenerateMipmap(GL_TEXTURE_2D); // Generate mipmaps every frame
+          // glm::vec3 luminescence;
+          // glGetTexImage(GL_TEXTURE_2D, 10, GL_RGB, GL_FLOAT, &luminescence);                                // Read the value from the lowest mip level
+          // const float lum = 0.2126f * luminescence.r + 0.7152f * luminescence.g + 0.0722f * luminescence.b; // Calculate a weighted average
 
-          //      const float adjSpeed = 0.05f;
-          //      float sceneExposure = glm::lerp(sceneExposure, 0.5f / lum * sceneExposureMultiplier, adjSpeed); // Gradually adjust the exposure
-          //      sceneExposure = glm::clamp(sceneExposure, sceneExposureRangeMin, sceneExposureRangeMax);  // Don't let it go over or under a specified min/max range
-
-          //      bloomBlendShader.setFloat("uExposure", sceneExposure);
+          // const float adjSpeed = 0.05f;
+          // sceneExposure = glm::mix(sceneExposure, 0.5f / lum * sceneExposureMultiplier, adjSpeed); // Gradually adjust the exposure
+          // sceneExposure = glm::clamp(sceneExposure, sceneExposureRangeMin, sceneExposureRangeMax);  // Don't let it go over or under a specified min/max range
 
           bloomBlendShader.use();
+          bloomBlendShader.setFloat("uExposure", sceneExposure);
           glActiveTexture(GL_TEXTURE0);
           glBindTexture(GL_TEXTURE_2D, colorBuffers[0]);
           glActiveTexture(GL_TEXTURE1);
           glBindTexture(GL_TEXTURE_2D, pingpongBuffer[!horizontal]);
           RenderQuad();
 
-          // TODO get scr width to allow resizing
           // vignette
           vignetteShader.use();
           glEnable(GL_BLEND);
           glBlendFunc(GL_DST_COLOR, GL_ZERO);
-          glBlendFunc(GL_DST_COLOR, GL_DST_COLOR);
           glDrawArrays(GL_TRIANGLES, 0, 6);
           glDisable(GL_BLEND);
 

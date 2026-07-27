@@ -7,3 +7,5 @@ void main()
 {
     FragColor = vec4(lightColor, 1.0);
 }
+
+//TODO outlines go through

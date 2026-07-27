@@ -5,8 +5,8 @@ in vec2 TexCoords;
 
 uniform sampler2D scene;
 uniform sampler2D bloomBlur;
-uniform float uExposure = 1.0;
-uniform float gamma = 1.5;
+uniform float uExposure = 1.5;
+uniform float gamma = 1.8;
 
 void main()
 {             

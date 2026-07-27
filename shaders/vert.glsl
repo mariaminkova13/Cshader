@@ -9,7 +9,7 @@ uniform mat4 projection;
 uniform vec3 objectColor;
 uniform vec3 lightColor;
 uniform vec3 ambientColor;
-uniform float ambientBrightness = 0.25;
+uniform float ambientBrightness;
 
 struct Light {
     vec3 position;  

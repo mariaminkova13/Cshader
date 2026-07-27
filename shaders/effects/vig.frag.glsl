@@ -2,9 +2,14 @@
 out vec4 FragColor;
 in vec2 TexCoords;
 
-uniform float vigExtent = 0.25;
-uniform float vigOpacity = 0.2;
-uniform float vigIntensity = 16.0;
+// uniform float vigExtent = 0.25;
+// uniform float vigOpacity = 0.2;
+// uniform float vigIntensity = 16.0;
+
+uniform float vigExtent = 0.2;
+uniform float vigOpacity = 0.01;
+uniform float vigIntensity = 10.0;
+
 
 void main()
 {
