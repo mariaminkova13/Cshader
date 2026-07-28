@@ -202,6 +202,7 @@ std::string songPathsOptions[std::size(songPaths)];
 
 void playRandomSong()
 {
+     std::this_thread::sleep_for(std::chrono::seconds((rand() % 5) + 1)); // wait for 1-5 seconds
      if (prevSongPath.size() == 0) {
           currentSongPath = songPaths[rand() % std::size(songPaths)];
      }
@@ -253,7 +254,6 @@ WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
      case MM_MCINOTIFY:
           if (wParam == MCI_NOTIFY_SUCCESSFUL)
           {
-               std::this_thread::sleep_for(std::chrono::seconds((rand() % 5) + 1)); //wait for 1-5 seconds
                playRandomSong();
           }
           break;
@@ -291,13 +291,6 @@ WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 }
 
 
-
-DWM_WINDOW_CORNER_PREFERENCE preference = DWMWCP_DONOTROUND;
-HRESULT hr = DwmSetWindowAttribute(
-    hwnd,
-    DWMWA_WINDOW_CORNER_PREFERENCE,
-    &preference,
-    sizeof(preference));
 
 int SCR_WIDTH, SCR_HEIGHT;
 
@@ -391,6 +384,13 @@ int main()
 
      // menu
      hwnd = glfwGetWin32Window(window);
+
+     DWM_WINDOW_CORNER_PREFERENCE preference = DWMWCP_ROUNDSMALL;
+     DwmSetWindowAttribute(
+         hwnd,
+         DWMWA_WINDOW_CORNER_PREFERENCE,
+         &preference,
+         sizeof(preference));
 
      RECT clientRect;
      if (GetClientRect(hwnd, &clientRect))
