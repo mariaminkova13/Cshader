@@ -2,6 +2,9 @@
 #include <string>
 #include <fstream>
 #include <cstdio>
+#include <algorithm>
+#include <thread>
+#include <chrono>
 
 #include <string>
 // using namespace std
@@ -13,6 +16,8 @@
 #include <GLFW/glfw3native.h>
 #include <windows.h>
 #include <tchar.h>
+#include <dwmapi.h>
+#pragma comment(lib, "dwmapi.lib")
 
 #include <cmath>
 #include <glm/glm.hpp>
@@ -24,6 +29,12 @@
 
 #define STB_IMAGE_IMPLEMENTATION
 #include "stb_image.h"
+
+// Enum is not in older SDKs, so define the constant manually if missing.
+// The DWM_WINDOW_CORNER_PREFERENCE enum type itself is already declared by dwmapi.h.
+#ifndef DWMWA_WINDOW_CORNER_PREFERENCE
+#define DWMWA_WINDOW_CORNER_PREFERENCE 33
+#endif
 
 // exepath
 std::string getExecutableDir()
@@ -184,14 +195,27 @@ bool findMenuText(HMENU hMenu, UINT id, wchar_t *buf, int bufSize)
 }
 
 HWND hwnd;
-std::string songPaths[6] = {"departure.mp3", "echoes fade.mp3", "is gone....mp3", "Level 1205.1.mp3", "prince of darkness.mp3", "Save Room.mp3"};
-std::string currentSongPath;
+std::string songPaths[6] = {"snowfall.mp3", "echoes fade.mp3", "is gone....mp3", "Level 1205.1.mp3", "prince of darkness.mp3", "Save Room.mp3"};
+std::string currentSongPath, prevSongPath;
 std::string songsLocation = "/sound/";
+std::string songPathsOptions[std::size(songPaths)];
 
 void playRandomSong()
 {
-     currentSongPath = songPaths[rand() % std::size(songPaths)];
-     // TODO prevent playing the same twice in a row by saving prevsongpath and availablearray which is songpaths minus prev
+     if (prevSongPath.size() == 0) {
+          currentSongPath = songPaths[rand() % std::size(songPaths)];
+     }
+     else {
+          // make array songpathsoptions songpaths but without the previously played song
+          int n = sizeof(songPaths) / sizeof(songPaths[0]);
+          copy(songPaths, songPaths + n, songPathsOptions);
+          auto new_end = std::remove(songPathsOptions, songPathsOptions + n, prevSongPath);
+          n = new_end - songPathsOptions; // Update size after removal
+
+          currentSongPath = songPathsOptions[rand() % n];
+     }
+
+     mciSendStringA("close bgmusic", NULL, 0, NULL);
 
      std::string openCommand = "open \"" + exeDir + songsLocation + currentSongPath + "\" type mpegvideo alias bgmusic";
      DWORD openResult = mciSendStringA(openCommand.c_str(), NULL, 0, NULL);
@@ -211,6 +235,7 @@ void playRandomSong()
           mciGetErrorStringA(playResult, mciError, sizeof(mciError));
           std::cerr << "Error: Could not play sound: " << mciError << std::endl;
      }
+     prevSongPath = currentSongPath;
 }
 
 LRESULT CALLBACK
@@ -228,6 +253,7 @@ WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
      case MM_MCINOTIFY:
           if (wParam == MCI_NOTIFY_SUCCESSFUL)
           {
+               std::this_thread::sleep_for(std::chrono::seconds((rand() % 5) + 1)); //wait for 1-5 seconds
                playRandomSong();
           }
           break;
@@ -263,6 +289,15 @@ WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
      }
      return CallWindowProc(g_prevWndProc, hwnd, msg, wParam, lParam);
 }
+
+
+
+DWM_WINDOW_CORNER_PREFERENCE preference = DWMWCP_DONOTROUND;
+HRESULT hr = DwmSetWindowAttribute(
+    hwnd,
+    DWMWA_WINDOW_CORNER_PREFERENCE,
+    &preference,
+    sizeof(preference));
 
 int SCR_WIDTH, SCR_HEIGHT;
 
@@ -777,6 +812,7 @@ int main()
           bloomShader.use();
           glActiveTexture(GL_TEXTURE0);
           glBindTexture(GL_TEXTURE_2D, pixelColorTexture);
+          //TODO fix resizing
           RenderQuad();
 
           // blur the bright-pass buffer back and forth across the ping-pong buffers

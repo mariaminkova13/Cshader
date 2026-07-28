@@ -46,7 +46,7 @@ echo Compiling...
     -I"%PROJ%include" ^
     -I"%PROJ%importLocal" ^
     -L"%LIB%" ^
-    -lglfw3 -lopengl32 -lgdi32 -luser32 -lshell32 -lwinmm ^
+    -lglfw3 -lopengl32 -lgdi32 -luser32 -lshell32 -lwinmm -ldwmapi ^
     -static-libgcc -static-libstdc++ ^
     -o "%OUT%" 2>&1
 
