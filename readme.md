@@ -1,3 +1,10 @@
+Demo of a GLSL/C++ shader.
+# Controls
+- Mouse to look around
+- <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to move
+- <kbd>shift</kbd> to go faster
+- <kbd>esc</kbd> to unlock mouse, click on window to lock again
+
 # Lighting
 - Gouraud (per-vertex) ambient & diffuse
 - Attenuation

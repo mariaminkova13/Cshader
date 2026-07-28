@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <thread>
 #include <chrono>
+#include <functional>
 
 #include <string>
 // using namespace std
@@ -37,7 +38,7 @@
 #endif
 
 //config
-unsigned int bloomBlurIterations = 100;
+unsigned int bloomBlurIterations = 10; //TODO affects performance so much
 float sceneExposureMultiplier = 1.0;
 unsigned int adjSpeed = 1.0;
 glm::vec2 sceneExposureRange(0.2, 1.5);
@@ -52,6 +53,8 @@ bool sharpUpscaleEnabled = false;
 unsigned int SCR_WIDTH, SCR_HEIGHT, lowResWidth, lowResHeight, pixelFBO, pixelColorTexture, pixelRBO;
 unsigned int pingpongFBO[2];
 unsigned int pingpongBuffer[2];
+unsigned int hdrFBO;
+unsigned int colorBuffers[2];
 
 // exepath
 std::string getExecutableDir()
@@ -78,7 +81,6 @@ std::string exeDir = getExecutableDir();
 #include <camera.h>
 #include <shapes.h>
 
-// TODO: do as resize?
 // TODO fix stretching
 // TODO move window creation stuff to another .cpp or .h?
 
@@ -102,6 +104,9 @@ void RenderQuad()
 #define IDM_lighting 1006
 
 WNDPROC g_prevWndProc;
+GLFWwindow *g_window = nullptr;
+// Renders and presents one frame; assigned once GL setup finishes so WM_SIZE can force a redraw
+std::function<void()> g_renderFrame;
 
 Camera camera(glm::vec3(0.0f, 0.0f, 3.0f));
 const float sensitivity = 0.1f;
@@ -285,6 +290,17 @@ WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
           mmi->ptMinTrackSize.y = 1000;
           return 0;
      }
+     case WM_SIZE:
+     {
+          // forward first so GLFW's own wndproc runs and fires framebuffer_size_callback
+          LRESULT result = CallWindowProc(g_prevWndProc, hwnd, msg, wParam, lParam);
+          if (wParam != SIZE_MINIMIZED && g_renderFrame)
+          {
+               g_renderFrame();
+               glfwSwapBuffers(g_window);
+          }
+          return result;
+     }
      case MM_MCINOTIFY:
           if (wParam == MCI_NOTIFY_SUCCESSFUL)
           {
@@ -332,6 +348,14 @@ void framebuffer_size_callback(GLFWwindow *window, int width, int height)
      lowResWidth = SCR_WIDTH / pixelScale;
      lowResHeight = SCR_HEIGHT / pixelScale;
 
+     // resize color buffer
+     glBindFramebuffer(GL_FRAMEBUFFER, hdrFBO);
+     for (unsigned int i = 0; i < 2; i++)
+     {
+          glBindTexture(GL_TEXTURE_2D, colorBuffers[i]);
+          glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, SCR_WIDTH, SCR_HEIGHT, 0, GL_RGBA, GL_FLOAT, NULL);
+     }
+
      //resize pixel buffer
      glBindFramebuffer(GL_FRAMEBUFFER, pixelFBO);
      glBindTexture(GL_TEXTURE_2D, pixelColorTexture);
@@ -346,7 +370,6 @@ void framebuffer_size_callback(GLFWwindow *window, int width, int height)
           glBindTexture(GL_TEXTURE_2D, pingpongBuffer[i]);
           glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, SCR_WIDTH, SCR_HEIGHT, 0, GL_RGBA, GL_FLOAT, NULL);
      }
-     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, SCR_WIDTH, SCR_HEIGHT, 0, GL_RGBA, GL_FLOAT, NULL);
 
      glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
@@ -403,15 +426,23 @@ int main()
 
      // glfw window creation
      GLFWwindow *window = glfwCreateWindow(1200, 1000, "𝖘𝖆𝖉𝖌𝖗𝖑_𝟎𝟕'𝖘 𝖇𝖊𝖆𝖚𝖙𝖎𝖋𝖚𝖑 𝖘𝖙𝖞𝖑𝖎𝖟𝖊𝖉 𝖘𝖍𝖆𝖉𝖊𝖗", NULL, NULL);
-     if (window == NULL)
-     {
-          std::cout << "Failed to create GLFW window" << std::endl;
-          glfwTerminate();
-          return -1;
-     }
+     g_window = window;
+     hwnd = glfwGetWin32Window(window);
 
-     SCR_WIDTH = 1200;
-     SCR_HEIGHT = 1000;
+     // menu
+     attachMenu(hwnd);
+     HINSTANCE hInstance = reinterpret_cast<HINSTANCE>(GetWindowLongPtr(hwnd, GWLP_HINSTANCE));
+
+     RECT clientRect;
+     if (GetClientRect(hwnd, &clientRect))
+     {
+          SCR_WIDTH = clientRect.right - clientRect.left;
+          SCR_HEIGHT = clientRect.bottom - clientRect.top;
+     }
+     else
+     {
+          std::cerr << "Failed to get client rect.\n";
+     };
 
      lowResWidth = SCR_WIDTH / pixelScale;
      lowResHeight = SCR_HEIGHT / pixelScale;
@@ -428,8 +459,6 @@ int main()
           return -1;
      }
 
-     hwnd = glfwGetWin32Window(window);
-
      //window corners
      DWM_WINDOW_CORNER_PREFERENCE preference = DWMWCP_ROUNDSMALL;
      DwmSetWindowAttribute(
@@ -438,22 +467,7 @@ int main()
          &preference,
          sizeof(preference));
 
-     RECT clientRect;
-     if (GetClientRect(hwnd, &clientRect))
-     {
-          SCR_WIDTH = clientRect.right - clientRect.left;
-          SCR_HEIGHT = clientRect.bottom - clientRect.top;
-     }
-     else
-     {
-          std::cerr << "Failed to get client rect.\n";
-     };
-
      playRandomSong();
-
-     //menu
-     attachMenu(hwnd);
-     HINSTANCE hInstance = reinterpret_cast<HINSTANCE>(GetWindowLongPtr(hwnd, GWLP_HINSTANCE));
 
      glEnable(GL_DEPTH_TEST);
      glEnable(GL_STENCIL_TEST);
@@ -664,10 +678,8 @@ int main()
      bloomBlendShader.setInt("bloomBlur", 1);
 
      // bloom: floating point framebuffer to hold the scene color + bright-pass extraction
-     unsigned int hdrFBO;
      glGenFramebuffers(1, &hdrFBO);
      glBindFramebuffer(GL_FRAMEBUFFER, hdrFBO);
-     unsigned int colorBuffers[2];
      glGenTextures(2, colorBuffers);
      for (unsigned int i = 0; i < 2; i++)
      {
@@ -708,15 +720,10 @@ int main()
      }
      glBindFramebuffer(GL_FRAMEBUFFER, 0);
 
-     // render loop
-     while (!glfwWindowShouldClose(window))
+     // renders and presents one frame; kept separate from the loop below so WM_SIZE can
+     // call it directly while Windows' modal resize loop has the main loop frozen
+     g_renderFrame = [&]()
      {
-          currentFrame = (float)glfwGetTime();
-          deltaTime = currentFrame - lastFrame;
-          lastFrame = currentFrame;
-
-          processInput(window);
-
           // render the scene into the low-res framebuffer
           glBindFramebuffer(GL_FRAMEBUFFER, pixelFBO);
           glViewport(0, 0, lowResWidth, lowResHeight);
@@ -738,7 +745,10 @@ int main()
           glm::mat4 view = camera.GetViewMatrix();
           glm::mat4 model = glm::mat4(1.0f);
 
-          glm::mat4 projection = glm::perspective(glm::radians(camera.Zoom), static_cast<float>(SCR_WIDTH) / static_cast<float>(SCR_HEIGHT), frustrumNear, frustrumFar);
+          // use the low-res buffer's own aspect ratio, not SCR_WIDTH/SCR_HEIGHT — lowResWidth/lowResHeight
+          // are each truncated independently when SCR_WIDTH/SCR_HEIGHT don't divide evenly by pixelScale,
+          // so their ratio can drift slightly from the full-res one, stretching everything rendered here
+          glm::mat4 projection = glm::perspective(glm::radians(camera.Zoom), static_cast<float>(lowResWidth) / static_cast<float>(lowResHeight), frustrumNear, frustrumFar);
 
           int modelLoc = glGetUniformLocation(lightingShader.ID, "model");
           glUniformMatrix4fv(modelLoc, 1, GL_FALSE, glm::value_ptr(model));
@@ -846,7 +856,6 @@ int main()
           glStencilMask(0xFF);
           glStencilFunc(GL_ALWAYS, 1, 0xFF);
 
-          // blit the low-res scene, upscaled with nearest filtering (= pixelated), into the HDR
           // buffer while extracting the bright areas into colorBuffers[1] for bloom
           glBindFramebuffer(GL_FRAMEBUFFER, hdrFBO);
           glViewport(0, 0, SCR_WIDTH, SCR_HEIGHT);
@@ -856,7 +865,6 @@ int main()
           bloomShader.use();
           glActiveTexture(GL_TEXTURE0);
           glBindTexture(GL_TEXTURE_2D, pixelColorTexture);
-          //TODO fix resizing
           RenderQuad();
 
           // blur the bright-pass buffer back and forth across the ping-pong buffers
@@ -906,15 +914,23 @@ int main()
           glBlendFunc(GL_DST_COLOR, GL_ZERO);
           glDrawArrays(GL_TRIANGLES, 0, 6);
           glDisable(GL_BLEND);
+     };
 
-          //end
-          float currentFrame = glfwGetTime();
+     // render loop
+     while (!glfwWindowShouldClose(window))
+     {
+          currentFrame = (float)glfwGetTime();
           deltaTime = currentFrame - lastFrame;
           lastFrame = currentFrame;
+
+          processInput(window);
+          g_renderFrame();
 
           glfwSwapBuffers(window);
           glfwPollEvents();
      }
+
+     g_renderFrame = nullptr;
 
      // clean up
      glDeleteVertexArrays(1, &cubeVAO);
