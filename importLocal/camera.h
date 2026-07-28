@@ -5,8 +5,6 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 
-// TODO no jump when reenter
-
 // Defines several possible options for camera movement. Used as abstraction to stay away from window-system specific input methods
 enum Camera_Movement
 {
@@ -110,6 +108,15 @@ public:
                Zoom = 1.0f;
           if (Zoom > 45.0f)
                Zoom = 45.0f;
+     }
+
+     void IncreaseSpeed(){
+          MovementSpeed += 1.5;
+     }
+
+     void ResetSpeed()
+     {
+          MovementSpeed = SPEED;
      }
 
 private:

@@ -36,6 +36,23 @@
 #define DWMWA_WINDOW_CORNER_PREFERENCE 33
 #endif
 
+//config
+unsigned int bloomBlurIterations = 100;
+float sceneExposureMultiplier = 1.0;
+unsigned int adjSpeed = 1.0;
+glm::vec2 sceneExposureRange(0.2, 1.5);
+float sceneExposure = 1.1;
+float ambientBrightness = 0.2;
+glm::vec3 fogColor(0.5f, 0.5f, 0.6f);
+float fogDistance = 20.0;
+float outlineWidthPixels = 1.5f;
+float pixelScale = 2.5;
+bool sharpUpscaleEnabled = false;
+
+unsigned int SCR_WIDTH, SCR_HEIGHT, lowResWidth, lowResHeight, pixelFBO, pixelColorTexture, pixelRBO;
+unsigned int pingpongFBO[2];
+unsigned int pingpongBuffer[2];
+
 // exepath
 std::string getExecutableDir()
 {
@@ -195,14 +212,21 @@ bool findMenuText(HMENU hMenu, UINT id, wchar_t *buf, int bufSize)
 }
 
 HWND hwnd;
-std::string songPaths[6] = {"snowfall.mp3", "echoes fade.mp3", "is gone....mp3", "Level 1205.1.mp3", "prince of darkness.mp3", "Save Room.mp3"};
+std::string songPaths[7] = {
+    "echoes fade.mp3",
+    "Forest.mp3",
+    "is gone....mp3",
+    "Level 1205.1.mp3",
+    "prince of darkness.mp3",
+    "Save Room.mp3",
+    "snowfall.mp3"
+};
 std::string currentSongPath, prevSongPath;
 std::string songsLocation = "/sound/";
 std::string songPathsOptions[std::size(songPaths)];
 
-void playRandomSong()
+void playRandomSongNow()
 {
-     std::this_thread::sleep_for(std::chrono::seconds((rand() % 5) + 1)); // wait for 1-5 seconds
      if (prevSongPath.size() == 0) {
           currentSongPath = songPaths[rand() % std::size(songPaths)];
      }
@@ -239,12 +263,22 @@ void playRandomSong()
      prevSongPath = currentSongPath;
 }
 
+void playRandomSong()
+{
+     int delaySeconds = (rand() % 5) + 1;
+     std::thread([delaySeconds]() {
+          srand(time(0));
+          std::this_thread::sleep_for(std::chrono::seconds(delaySeconds));
+          playRandomSongNow();
+     }).detach();
+}
+
 LRESULT CALLBACK
 WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
      switch (msg)
      {
-     case WM_GETMINMAXINFO: // minimum size
+     case WM_GETMINMAXINFO: // minimum window size
      {
           MINMAXINFO *mmi = (MINMAXINFO *)lParam;
           mmi->ptMinTrackSize.x = 1200;
@@ -290,15 +324,31 @@ WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
      return CallWindowProc(g_prevWndProc, hwnd, msg, wParam, lParam);
 }
 
-
-
-int SCR_WIDTH, SCR_HEIGHT;
-
 void framebuffer_size_callback(GLFWwindow *window, int width, int height)
 {
      glViewport(0, 0, width, height);
      SCR_WIDTH = width;
      SCR_HEIGHT = height;
+     lowResWidth = SCR_WIDTH / pixelScale;
+     lowResHeight = SCR_HEIGHT / pixelScale;
+
+     //resize pixel buffer
+     glBindFramebuffer(GL_FRAMEBUFFER, pixelFBO);
+     glBindTexture(GL_TEXTURE_2D, pixelColorTexture);
+     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, lowResWidth, lowResHeight, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
+     glBindRenderbuffer(GL_RENDERBUFFER, pixelRBO);
+     glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, lowResWidth, lowResHeight);
+
+     //resize bloom buffer
+     for (unsigned int i = 0; i < 2; i++)
+     {
+          glBindFramebuffer(GL_FRAMEBUFFER, pingpongFBO[i]);
+          glBindTexture(GL_TEXTURE_2D, pingpongBuffer[i]);
+          glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, SCR_WIDTH, SCR_HEIGHT, 0, GL_RGBA, GL_FLOAT, NULL);
+     }
+     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, SCR_WIDTH, SCR_HEIGHT, 0, GL_RGBA, GL_FLOAT, NULL);
+
+     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
 
 void attachMenu(HWND hwnd)
@@ -338,16 +388,6 @@ void makeTexture(const char *path)
      stbi_image_free(data);
 }
 
-int bloomBlurIterations = 100;
-
-float sceneExposureMultiplier = 1.0; 
-int adjSpeed = 1.0;
-glm::vec2 sceneExposureRange (0.2, 1.5);
-float sceneExposure = 1.1;
-float ambientBrightness = 0.2;
-glm::vec3 fogColor (0.5f, 0.5f, 0.6f);
-float fogDistance = 20.0;
-
 //TODO prevent overdraw with z-prepass or deferred rendering
 //TODO ssao
 //TODO IGN low step count raymarching (volumetric lighting)
@@ -370,6 +410,12 @@ int main()
           return -1;
      }
 
+     SCR_WIDTH = 1200;
+     SCR_HEIGHT = 1000;
+
+     lowResWidth = SCR_WIDTH / pixelScale;
+     lowResHeight = SCR_HEIGHT / pixelScale;
+
      glfwMakeContextCurrent(window);
      glfwSetFramebufferSizeCallback(window, framebuffer_size_callback);
      glfwSetCursorPosCallback(window, mouse_callback);
@@ -382,9 +428,9 @@ int main()
           return -1;
      }
 
-     // menu
      hwnd = glfwGetWin32Window(window);
 
+     //window corners
      DWM_WINDOW_CORNER_PREFERENCE preference = DWMWCP_ROUNDSMALL;
      DwmSetWindowAttribute(
          hwnd,
@@ -405,6 +451,7 @@ int main()
 
      playRandomSong();
 
+     //menu
      attachMenu(hwnd);
      HINSTANCE hInstance = reinterpret_cast<HINSTANCE>(GetWindowLongPtr(hwnd, GWLP_HINSTANCE));
 
@@ -550,9 +597,6 @@ int main()
      lightCubeShader.setVec3("lightColor", lightColor);
 
      // pixelation post-processing
-     float pixelScale = 2;
-     int lowResWidth = SCR_WIDTH / pixelScale;
-     int lowResHeight = SCR_HEIGHT / pixelScale;
 
      float quadVertices[] = {
           // positions   // texCoords
@@ -576,15 +620,20 @@ int main()
      glEnableVertexAttribArray(1);
      glBindVertexArray(0);
 
-     unsigned int pixelFBO, pixelColorTexture, pixelRBO;
      glGenFramebuffers(1, &pixelFBO);
      glBindFramebuffer(GL_FRAMEBUFFER, pixelFBO);
 
      glGenTextures(1, &pixelColorTexture);
      glBindTexture(GL_TEXTURE_2D, pixelColorTexture);
      glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, lowResWidth, lowResHeight, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
-     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST); // nearest -> blocky upscale
+     if (sharpUpscaleEnabled){
+          glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+          glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+     }
+     else {
+          glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+          glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+     }
      glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, pixelColorTexture, 0);
 
      glGenRenderbuffers(1, &pixelRBO);
@@ -592,8 +641,8 @@ int main()
      glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, lowResWidth, lowResHeight);
      glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, pixelRBO);
 
-     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
-          std::cout << "ERROR: pixelation framebuffer is not complete!" << std::endl;
+     // if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
+     //      std::cout << "ERROR: pixelation framebuffer is not complete!" << std::endl;
      glBindFramebuffer(GL_FRAMEBUFFER, 0);
 
      pixelShader.use();
@@ -640,16 +689,13 @@ int main()
           std::cout << "ERROR: hdr framebuffer is not complete!" << std::endl;
 
      // bloom: ping-pong framebuffers used to blur the bright-pass buffer
-     unsigned int pingpongFBO[2];
-     unsigned int pingpongBuffer[2];
      glGenFramebuffers(2, pingpongFBO);
      glGenTextures(2, pingpongBuffer);
      for (unsigned int i = 0; i < 2; i++)
      {
           glBindFramebuffer(GL_FRAMEBUFFER, pingpongFBO[i]);
           glBindTexture(GL_TEXTURE_2D, pingpongBuffer[i]);
-          glTexImage2D(
-              GL_TEXTURE_2D, 0, GL_RGBA16F, SCR_WIDTH, SCR_HEIGHT, 0, GL_RGBA, GL_FLOAT, NULL);
+          glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, SCR_WIDTH, SCR_HEIGHT, 0, GL_RGBA, GL_FLOAT, NULL);
           glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
           glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
           glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
@@ -661,8 +707,6 @@ int main()
                std::cout << "ERROR: pingpong framebuffer is not complete!" << std::endl;
      }
      glBindFramebuffer(GL_FRAMEBUFFER, 0);
-
-     const float outlineWidthPixels = 1.0f;
 
      // render loop
      while (!glfwWindowShouldClose(window))
@@ -694,7 +738,7 @@ int main()
           glm::mat4 view = camera.GetViewMatrix();
           glm::mat4 model = glm::mat4(1.0f);
 
-          glm::mat4 projection = glm::perspective(glm::radians(camera.Zoom), static_cast<float>(SCR_WIDTH / SCR_HEIGHT), frustrumNear, frustrumFar);
+          glm::mat4 projection = glm::perspective(glm::radians(camera.Zoom), static_cast<float>(SCR_WIDTH) / static_cast<float>(SCR_HEIGHT), frustrumNear, frustrumFar);
 
           int modelLoc = glGetUniformLocation(lightingShader.ID, "model");
           glUniformMatrix4fv(modelLoc, 1, GL_FALSE, glm::value_ptr(model));
@@ -926,6 +970,14 @@ void processInput(GLFWwindow *window)
           camera.ProcessKeyboard(LEFT, deltaTime);
      if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS)
           camera.ProcessKeyboard(RIGHT, deltaTime);
+     
+     static bool shiftWasPressed = false;
+     bool shiftPressed = glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS;
+     if (shiftPressed && !shiftWasPressed)
+          camera.IncreaseSpeed();
+     if (!shiftPressed)
+          camera.ResetSpeed();
+     shiftWasPressed = shiftPressed;
 }
 
 void mouse_callback(GLFWwindow *window, double xposIn, double yposIn)

@@ -9,7 +9,7 @@ const float offset = 1.0 / 300.0;
 void main(){
      FragColor = texture(screenTexture, TexCoords);
      float luminance = (FragColor.r * 0.299) + (FragColor.g * 0.587) + (FragColor.b * 0.114);
-    if(luminance > 0.75) //TODO whole screen is darkened why
+    if(luminance > 0.8) //TODO whole screen is darkened why
         BrightColor = vec4(FragColor.rgb, 1.0);
     else
         BrightColor = vec4(0.0, 0.0, 0.0, 1.0);
