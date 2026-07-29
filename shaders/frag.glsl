@@ -25,6 +25,7 @@ float LinearizeDepth(float depth)
 
 float specularStrength = 0.2;
 float shininess = 2.0;
+vec4 specularColor = vec4(1.0, 1.0, 0.0, 0.5); //todo oklch with hue and chroma so lightness is not variable
 
 struct Light {
     vec3 position; 
@@ -47,7 +48,7 @@ void main()
     vec3 viewDir = normalize(viewPos - FragPos);
     vec3 reflectDir = reflect(-lightDir, norm);
     float spec = pow(max(dot(viewDir, reflectDir), 0.0), shininess);
-    vec3 specular = specularStrength * spec * light.color;  
+    vec3 specular = specularStrength * spec * mix(light.color, specularColor.rgb, specularColor.a);
 
     float distance = length(light.position - FragPos);
     float attenuation = 1.0 / (light.constant + light.linear * distance + light.quadratic * (distance * distance));

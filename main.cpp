@@ -31,7 +31,11 @@
 #include <ctime>
 
 #define STB_IMAGE_IMPLEMENTATION
-#include "stb_image.h"
+#include <stb_image.h>
+
+#include <imgui/imgui.h>
+#include <imgui/backends/imgui_impl_glfw.h>
+#include <imgui/backends/imgui_impl_opengl3.h>
 
 // Enum is not in older SDKs, so define the constant manually if missing.
 // The DWM_WINDOW_CORNER_PREFERENCE enum type itself is already declared by dwmapi.h.
@@ -109,6 +113,7 @@ WNDPROC g_prevWndProc;
 GLFWwindow *g_window = nullptr;
 // Renders and presents one frame; assigned once GL setup finishes so WM_SIZE can force a redraw
 std::function<void()> g_renderFrame;
+bool showImGuiDemo = false;
 
 Camera camera(glm::vec3(0.0f, 0.0f, 3.0f));
 const float sensitivity = 0.1f;
@@ -337,11 +342,17 @@ WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
           case IDM_lighting:
           case IDM_pixel:
           {
-               wchar_t menuText[256] = L"Settings";
-               findMenuText(GetMenu(hwnd), id, menuText, 256);
-               wchar_t title[256];
-               swprintf(title, 256, L"%ls settings...", menuText);
-               settingDialog(hInstance, title);
+               // wchar_t menuText[256] = L"Settings";
+               // findMenuText(GetMenu(hwnd), id, menuText, 256);
+               // wchar_t title[256];
+               // swprintf(title, 256, L"%ls settings...", menuText);
+               // settingDialog(hInstance, title);
+               showImGuiDemo = true;
+               if (g_renderFrame)
+               {
+                    g_renderFrame();
+                    glfwSwapBuffers(g_window);
+               }
                break;
           }
           }
@@ -467,6 +478,11 @@ int main()
           std::cout << "Failed to initialize GLAD" << std::endl;
           return -1;
      }
+
+     IMGUI_CHECKVERSION();
+     ImGui::CreateContext();
+     ImGui_ImplGlfw_InitForOpenGL(window, true);
+     ImGui_ImplOpenGL3_Init("#version 460");
 
      //window corners
      DWM_WINDOW_CORNER_PREFERENCE preference = DWMWCP_ROUNDSMALL;
@@ -932,6 +948,16 @@ int main()
           glBlendFunc(GL_DST_COLOR, GL_ZERO);
           glDrawArrays(GL_TRIANGLES, 0, 6);
           glDisable(GL_BLEND);
+
+          ImGui_ImplOpenGL3_NewFrame();
+          ImGui_ImplGlfw_NewFrame();
+          ImGui::NewFrame();
+
+          if (showImGuiDemo)
+               ImGui::ShowDemoWindow(&showImGuiDemo);
+
+          ImGui::Render();
+          ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
      };
 
      // render loop
@@ -971,6 +997,10 @@ int main()
      glDeleteTextures(2, pingpongBuffer);
 
      mciSendStringW(L"close bgmusic", NULL, 0, NULL);
+
+     ImGui_ImplOpenGL3_Shutdown();
+     ImGui_ImplGlfw_Shutdown();
+     ImGui::DestroyContext();
 
      glfwTerminate();
      return 0;

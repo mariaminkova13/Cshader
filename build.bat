@@ -42,9 +42,14 @@ mkdir "%PROJ%bin"
 :: ---- Compile ----
 echo Compiling...
 "%GPP%" "%PROJ%main.cpp" "%PROJ%glad.c" ^
+    "%PROJ%imgui.cpp" "%PROJ%imgui_draw.cpp" "%PROJ%imgui_tables.cpp" "%PROJ%imgui_widgets.cpp" "%PROJ%imgui_demo.cpp" ^
+    "%PROJ%imgui_impl_glfw.cpp" "%PROJ%imgui_impl_opengl3.cpp" ^
     -I"%INC%" ^
     -I"%PROJ%include" ^
+    -I"%PROJ%include\imgui" ^
+    -I"%PROJ%include\imgui\backends" ^
     -I"%PROJ%importLocal" ^
+    -DIMGUI_IMPL_OPENGL_LOADER_CUSTOM ^
     -L"%LIB%" ^
     -lglfw3 -lopengl32 -lgdi32 -luser32 -lshell32 -lwinmm -ldwmapi ^
     -static-libgcc -static-libstdc++ ^
