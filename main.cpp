@@ -601,7 +601,7 @@ int main()
      lightingShader.setVec3("objectColor", 0.3f, 0.3f, 0.3f);
      lightingShader.setVec3("ambientColor", 0.0f, 0.0f, 1.0f);
      lightingShader.setFloat("ambientBrightness", ambientBrightness);
-     lightingShader.setVec3("lightColor", lightColor);
+     lightingShader.setVec3("light.color", lightColor);
      lightingShader.setVec3("light.position", lightPos);
      lightingShader.setFloat("light.constant", 1.0f);
      lightingShader.setFloat("light.linear", 0.09f);
@@ -756,6 +756,8 @@ int main()
           glUniformMatrix4fv(viewLoc, 1, GL_FALSE, glm::value_ptr(view));
           int projectionLoc = glGetUniformLocation(lightingShader.ID, "projection");
           glUniformMatrix4fv(projectionLoc, 1, GL_FALSE, glm::value_ptr(projection));
+
+          lightingShader.setVec3("viewPos", camera.Position);
 
           // write 1 into the stencil buffer wherever the outlined objects (cubes + sphere) are drawn
           glStencilFunc(GL_ALWAYS, 1, 0xFF);

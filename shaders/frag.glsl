@@ -2,7 +2,11 @@
 
 #version 460
 layout (location = 0) out vec4 FragColor;
+in vec3 FragPos;
+in vec3 Normal;
 in vec3 vertexColor;
+
+vec3 viewPos;
 
 uniform vec3 fogColor;
 uniform float ambientBrightness;
@@ -19,14 +23,42 @@ float LinearizeDepth(float depth)
     return (2.0 * near * far) / (far + near - z * (far - near));
 }
 
+float specularStrength = 0.2;
+float shininess = 2.0;
+
+struct Light {
+    vec3 position; 
+    vec3 color; 
+	
+    float constant;
+    float linear;
+    float quadratic;
+}; 
+
+uniform Light light;
+
 void main()
 {
     FragColor = vec4(vertexColor, 1.0);
+
+    //specular
+    vec3 norm = normalize(Normal);
+    vec3 lightDir = normalize(light.position - FragPos);
+    vec3 viewDir = normalize(viewPos - FragPos);
+    vec3 reflectDir = reflect(-lightDir, norm);
+    float spec = pow(max(dot(viewDir, reflectDir), 0.0), shininess);
+    vec3 specular = specularStrength * spec * light.color;  
+
+    float distance = length(light.position - FragPos);
+    float attenuation = 1.0 / (light.constant + light.linear * distance + light.quadratic * (distance * distance));
+    specular *= attenuation;
+
+    FragColor.rgb += specular;
     // float sheen = pow(1 - cos(direction), 5); //sheen for very grazing angles. make this vary by material
     //https://www.youtube.com/watch?v=KkOkx0FiHDA 26:46
     //TODO anisotropic specular
-    float sheen = 0.0;
-    FragColor.rgb = FragColor.rgb + sheen;
+    // float sheen = 0.0;
+    // FragColor.rgb = FragColor.rgb + sheen;
 
     //fog
     float fogFactor = clamp(LinearizeDepth(gl_FragCoord.z) / fogDistance, 0.0, 1.0);
