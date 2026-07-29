@@ -69,6 +69,7 @@ if errorlevel 1 (
     xcopy /E /I /Y "%PROJ%textures" "%PROJ%bin\textures" >nul
     xcopy /E /I /Y "%PROJ%shaders" "%PROJ%bin\shaders" >nul
     xcopy /E /I /Y "%PROJ%sound" "%PROJ%bin\sound" >nul
+    copy /y "%PROJ%icon.ico" "%PROJ%bin\" >nul
 )
 
 endlocal

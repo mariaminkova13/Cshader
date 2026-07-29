@@ -1,26 +1,9 @@
 #include <iostream>
-#include <string>
 #include <fstream>
 #include <cstdio>
-#include <algorithm>
-#include <thread>
-#include <chrono>
-#include <functional>
-#include <vector>
-#include <filesystem>
-
-#include <string>
-// using namespace std
 
 #include <glad.h>
 #include <GLFW/glfw3.h>
-
-#define GLFW_EXPOSE_NATIVE_WIN32
-#include <GLFW/glfw3native.h>
-#include <windows.h>
-#include <tchar.h>
-#include <dwmapi.h>
-#pragma comment(lib, "dwmapi.lib")
 
 #include <cmath>
 #include <glm/glm.hpp>
@@ -33,66 +16,23 @@
 #define STB_IMAGE_IMPLEMENTATION
 #include <stb_image.h>
 
-#include <imgui/imgui.h>
-#include <imgui/backends/imgui_impl_glfw.h>
-#include <imgui/backends/imgui_impl_opengl3.h>
-
-// Enum is not in older SDKs, so define the constant manually if missing.
-// The DWM_WINDOW_CORNER_PREFERENCE enum type itself is already declared by dwmapi.h.
-#ifndef DWMWA_WINDOW_CORNER_PREFERENCE
-#define DWMWA_WINDOW_CORNER_PREFERENCE 33
-#endif
-
-//config
-unsigned int bloomBlurIterations = 10; //TODO affects performance so much
-float sceneExposureMultiplier = 1.0;
-unsigned int adjSpeed = 1.0;
-glm::vec2 sceneExposureRange(0.2, 1.5);
-float sceneExposure = 1.1;
-float ambientBrightness = 0.2;
-glm::vec3 fogColor(0.5f, 0.5f, 0.6f);
-float fogDistance = 20.0;
-float outlineWidthPixels = 1.5f;
-float pixelScale = 2.5;
-bool sharpUpscaleEnabled = false;
-
-unsigned int SCR_WIDTH, SCR_HEIGHT, lowResWidth, lowResHeight, pixelFBO, pixelColorTexture, pixelRBO;
+unsigned int SCR_WIDTH, SCR_HEIGHT;
+unsigned int lowResWidth, lowResHeight, pixelFBO, pixelColorTexture, pixelRBO;
 unsigned int pingpongFBO[2];
 unsigned int pingpongBuffer[2];
 unsigned int hdrFBO;
 unsigned int colorBuffers[2];
 
-// exepath
-std::string getExecutableDir()
-{
-     char path[MAX_PATH];
-     DWORD length = GetModuleFileNameA(NULL, path, MAX_PATH);
-     if (length == 0 || length == MAX_PATH)
-     {
-          throw std::runtime_error("Failed to get executable path.");
-     }
-
-     std::string exePath(path);
-     size_t pos = exePath.find_last_of("\\/");
-     if (pos != std::string::npos)
-     {
-          return exePath.substr(0, pos);
-     }
-     return exePath; // fallback
-}
-
-std::string exeDir = getExecutableDir();
-
-#include <shaderclass.h>
 #include <camera.h>
+Camera camera(glm::vec3(0.0f, 0.0f, 3.0f));
+float lastX, lastY, yaw, pitch, currentFrame;
+float deltaTime = 0.0f; // Time between current frame and last frame
+float lastFrame = 0.0f; // Time of last frame
+
+#include <windowStuff.h>
+#include <shaderclass.h>
 #include <shapes.h>
-
-// TODO fix stretching
-// TODO move window creation stuff to another .cpp or .h?
-
-void framebuffer_size_callback(GLFWwindow *window, int width, int height);
-void mouse_callback(GLFWwindow *window, double xpos, double ypos);
-void processInput(GLFWwindow *window);
+#include <config.h>
 
 unsigned int quadVAO;
 void RenderQuad()
@@ -101,319 +41,7 @@ void RenderQuad()
      glDrawArrays(GL_TRIANGLES, 0, 6);
 }
 
-#define IDM_wireframe 1000
-#define IDM_fog 1001
-#define IDM_vig 1002
-#define IDM_bloom 1003
-#define IDM_pixel 1004
-#define IDM_4 1005
-#define IDM_lighting 1006
-
-WNDPROC g_prevWndProc;
-GLFWwindow *g_window = nullptr;
-// Renders and presents one frame; assigned once GL setup finishes so WM_SIZE can force a redraw
-std::function<void()> g_renderFrame;
-bool showImGuiDemo = false;
-
-Camera camera(glm::vec3(0.0f, 0.0f, 3.0f));
-const float sensitivity = 0.1f;
-bool firstMouse = true;
-float lastX, lastY, yaw, pitch, currentFrame;
-float deltaTime = 0.0f; // Time between current frame and last frame
-float lastFrame = 0.0f; // Time of last frame
-
 glm::vec3 lightPos(1.2f, 1.0f, 2.0f);
-
-INT_PTR CALLBACK DialogProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM lParam)
-{
-     switch (uMsg)
-     {
-     case WM_COMMAND:
-          if (LOWORD(wParam) == IDOK || LOWORD(wParam) == IDCANCEL)
-          {
-               EndDialog(hwndDlg, LOWORD(wParam));
-               return TRUE;
-          }
-          break;
-     case WM_CLOSE:
-          EndDialog(hwndDlg, IDCANCEL);
-          return TRUE;
-     }
-     return FALSE;
-}
-
-// Entry point
-int settingDialog(HINSTANCE hinstance, const wchar_t *title)
-{
-     // Define a dialog template in memory
-     // This is a DLGTEMPLATE followed by controls
-     BYTE dlgTemplate[1024] = {0};
-     DLGTEMPLATE *pDlg = (DLGTEMPLATE *)dlgTemplate;
-
-     pDlg->style = WS_POPUP | WS_BORDER | WS_SYSMENU | DS_MODALFRAME | DS_CENTER | WS_CAPTION;
-     pDlg->cdit = 1; // number of controls
-     pDlg->x = 10;
-     pDlg->y = 10;
-     pDlg->cx = 300;
-     pDlg->cy = 200;
-
-     BYTE *p = (BYTE *)(pDlg + 1);
-
-     // No menu
-     *(WORD *)p = 0;
-     p += sizeof(WORD);
-     // Default dialog class
-     *(WORD *)p = 0;
-     p += sizeof(WORD);
-     // Title
-     wcscpy((wchar_t *)p, title);
-     p += (wcslen(title) + 1) * sizeof(wchar_t);
-
-     // Align to DWORD boundary
-     p = (BYTE *)(((ULONG_PTR)p + 3) & ~3);
-
-     // Add an OK button control
-     DLGITEMTEMPLATE *pItem = (DLGITEMTEMPLATE *)p;
-     pItem->style = WS_CHILD | WS_VISIBLE | BS_DEFPUSHBUTTON;
-     pItem->x = 120;
-     pItem->y = 175;
-     pItem->cx = 60;
-     pItem->cy = 14;
-     pItem->id = IDOK;
-     pItem->dwExtendedStyle = 0;
-     p += sizeof(DLGITEMTEMPLATE);
-
-     // Class: button
-     *(WORD *)p = 0xFFFF;
-     p += sizeof(WORD);
-     *(WORD *)p = 0x0080;
-     p += sizeof(WORD); // predefined button class
-
-     const wchar_t applyText[] = L"Apply";
-     wcscpy((wchar_t *)p, applyText);
-     p += (wcslen(applyText) + 1) * sizeof(wchar_t);
-
-     // No creation data
-     *(WORD *)p = 0;
-     p += sizeof(WORD);
-
-     // Show the dialog
-     DialogBoxIndirectParam(hinstance, (LPCDLGTEMPLATE)dlgTemplate, NULL, DialogProc, 0);
-
-     return 0;
-}
-
-bool findMenuText(HMENU hMenu, UINT id, wchar_t *buf, int bufSize)
-{
-     int count = GetMenuItemCount(hMenu);
-     for (int i = 0; i < count; i++)
-     {
-          HMENU sub = GetSubMenu(hMenu, i);
-          if (sub)
-          {
-               if (findMenuText(sub, id, buf, bufSize))
-                    return true;
-          }
-          else if (GetMenuItemID(hMenu, i) == id)
-          {
-               GetMenuStringW(hMenu, i, buf, bufSize, MF_BYPOSITION);
-               return true;
-          }
-     }
-     return false;
-}
-
-HWND hwnd;
-
-std::string songsLocation = "/sound/";
-
-// get all songs in folder with UTF-16
-std::vector<std::filesystem::path> listSoundFiles(const std::string &dir)
-{
-     std::vector<std::filesystem::path> files;
-     for (const auto &entry : std::filesystem::directory_iterator(dir))
-     {
-          if (entry.is_regular_file())
-               files.push_back(entry.path());
-     }
-     return files;
-}
-
-std::vector<std::filesystem::path> songPaths = listSoundFiles(exeDir + songsLocation);
-
-std::filesystem::path currentSongPath, prevSongPath;
-
-void playRandomSongNow()
-{
-     if (prevSongPath.empty()) {
-          currentSongPath = songPaths[rand() % songPaths.size()];
-     }
-     else {
-          // songPaths but without the previously played song
-          std::vector<std::filesystem::path> songPathsOptions = songPaths;
-          auto new_end = std::remove(songPathsOptions.begin(), songPathsOptions.end(), prevSongPath);
-          songPathsOptions.erase(new_end, songPathsOptions.end());
-
-          currentSongPath = songPathsOptions[rand() % songPathsOptions.size()];
-     }
-
-     mciSendStringW(L"close bgmusic", NULL, 0, NULL);
-
-     // use the wide MCI API with the path's native wstring so non-ASCII filenames
-     // reach MCI unmodified instead of being downgraded to the ANSI codepage
-     std::wstring openCommand = L"open \"" + currentSongPath.wstring() + L"\" type mpegvideo alias bgmusic";
-     DWORD openResult = mciSendStringW(openCommand.c_str(), NULL, 0, NULL);
-     std::wcerr << L"Now playing: " << currentSongPath.filename().wstring() << std::endl;
-     if (openResult != 0)
-     {
-          wchar_t mciError[256];
-          mciGetErrorStringW(openResult, mciError, 256);
-          std::wcerr << L"Error: Could not open sound: " << mciError << std::endl;
-          return;
-     }
-
-     DWORD playResult = mciSendStringW(L"play bgmusic notify", NULL, 0, hwnd);
-     if (playResult != 0)
-     {
-          wchar_t mciError[256];
-          mciGetErrorStringW(playResult, mciError, 256);
-          std::wcerr << L"Error: Could not play sound: " << mciError << std::endl;
-     }
-     prevSongPath = currentSongPath;
-}
-
-void playRandomSong()
-{
-     int delaySeconds = (rand() % 5) + 1;
-     std::thread([delaySeconds]() {
-          srand(time(0));
-          std::this_thread::sleep_for(std::chrono::seconds(delaySeconds));
-          playRandomSongNow();
-     }).detach();
-}
-
-LRESULT CALLBACK
-WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
-{
-     switch (msg)
-     {
-     case WM_GETMINMAXINFO: // minimum window size
-     {
-          MINMAXINFO *mmi = (MINMAXINFO *)lParam;
-          mmi->ptMinTrackSize.x = 1200;
-          mmi->ptMinTrackSize.y = 1000;
-          return 0;
-     }
-     case WM_SIZE:
-     {
-          // forward first so GLFW's own wndproc runs and fires framebuffer_size_callback
-          LRESULT result = CallWindowProc(g_prevWndProc, hwnd, msg, wParam, lParam);
-          if (wParam != SIZE_MINIMIZED && g_renderFrame)
-          {
-               g_renderFrame();
-               glfwSwapBuffers(g_window);
-          }
-          return result;
-     }
-     case MM_MCINOTIFY:
-          if (wParam == MCI_NOTIFY_SUCCESSFUL)
-          {
-               playRandomSong();
-          }
-          break;
-     }
-     if (msg == WM_COMMAND)
-     {
-          HINSTANCE hInstance = reinterpret_cast<HINSTANCE>(GetWindowLongPtr(hwnd, GWLP_HINSTANCE));
-          UINT id = LOWORD(wParam);
-          switch (id)
-          {
-          case IDM_wireframe:
-               GLint mode[2];
-               glGetIntegerv(GL_POLYGON_MODE, mode);
-               if (mode[0] == GL_LINE)
-                    glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
-               else
-                    glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
-               break;
-          case IDM_fog:
-          case IDM_bloom:
-          case IDM_vig:
-          case IDM_lighting:
-          case IDM_pixel:
-          {
-               // wchar_t menuText[256] = L"Settings";
-               // findMenuText(GetMenu(hwnd), id, menuText, 256);
-               // wchar_t title[256];
-               // swprintf(title, 256, L"%ls settings...", menuText);
-               // settingDialog(hInstance, title);
-               showImGuiDemo = true;
-               if (g_renderFrame)
-               {
-                    g_renderFrame();
-                    glfwSwapBuffers(g_window);
-               }
-               break;
-          }
-          }
-     }
-     return CallWindowProc(g_prevWndProc, hwnd, msg, wParam, lParam);
-}
-
-void framebuffer_size_callback(GLFWwindow *window, int width, int height)
-{
-     glViewport(0, 0, width, height);
-     SCR_WIDTH = width;
-     SCR_HEIGHT = height;
-     lowResWidth = SCR_WIDTH / pixelScale;
-     lowResHeight = SCR_HEIGHT / pixelScale;
-
-     // resize color buffer
-     glBindFramebuffer(GL_FRAMEBUFFER, hdrFBO);
-     for (unsigned int i = 0; i < 2; i++)
-     {
-          glBindTexture(GL_TEXTURE_2D, colorBuffers[i]);
-          glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, SCR_WIDTH, SCR_HEIGHT, 0, GL_RGBA, GL_FLOAT, NULL);
-     }
-
-     //resize pixel buffer
-     glBindFramebuffer(GL_FRAMEBUFFER, pixelFBO);
-     glBindTexture(GL_TEXTURE_2D, pixelColorTexture);
-     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, lowResWidth, lowResHeight, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
-     glBindRenderbuffer(GL_RENDERBUFFER, pixelRBO);
-     glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, lowResWidth, lowResHeight);
-
-     //resize bloom buffer
-     for (unsigned int i = 0; i < 2; i++)
-     {
-          glBindFramebuffer(GL_FRAMEBUFFER, pingpongFBO[i]);
-          glBindTexture(GL_TEXTURE_2D, pingpongBuffer[i]);
-          glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, SCR_WIDTH, SCR_HEIGHT, 0, GL_RGBA, GL_FLOAT, NULL);
-     }
-
-     glBindFramebuffer(GL_FRAMEBUFFER, 0);
-}
-
-void attachMenu(HWND hwnd)
-{
-     HMENU menubar = CreateMenu();
-     HMENU subMenu = CreatePopupMenu();
-
-     AppendMenuW(menubar, MF_STRING, IDM_wireframe, L"Toggle wireframe");
-     AppendMenuW(menubar, MF_STRING, IDM_lighting, L"Lighting");
-     AppendMenuW(menubar, MF_POPUP, IDM_fog, L"Fog");
-     AppendMenuW(menubar, MF_POPUP, (UINT_PTR)subMenu, L"Post-Processing");
-     AppendMenuW(subMenu, MF_STRING, IDM_pixel, L"Resolution");
-     AppendMenuW(subMenu, MF_STRING, IDM_vig, L"Vignette");
-     // AppendMenuW(subMenu, MF_STRING, IDM_3, L"Darkness Effects");
-     AppendMenuW(subMenu, MF_STRING, IDM_bloom, L"Bloom");
-     // AppendMenuW(subMenu, MF_STRING, IDM_3, L"Chromatic Aberration");
-
-     SetMenu(hwnd, menubar);
-
-     // Subclass to receive WM_COMMAND
-     g_prevWndProc = (WNDPROC)SetWindowLongPtr(hwnd, GWLP_WNDPROC, (LONG_PTR)WndProc);
-}
 
 void makeTexture(const char *path)
 {
@@ -439,59 +67,10 @@ int main()
 {
      srand(time(0));
 
-     glfwInit();
-     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
-     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 6);
-     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
-
-     // glfw window creation
-     GLFWwindow *window = glfwCreateWindow(1200, 1000, "𝖘𝖆𝖉𝖌𝖗𝖑_𝟎𝟕'𝖘 𝖇𝖊𝖆𝖚𝖙𝖎𝖋𝖚𝖑 𝖘𝖙𝖞𝖑𝖎𝖟𝖊𝖉 𝖘𝖍𝖆𝖉𝖊𝖗", NULL, NULL);
-     g_window = window;
-     hwnd = glfwGetWin32Window(window);
-
-     // menu
-     attachMenu(hwnd);
-     HINSTANCE hInstance = reinterpret_cast<HINSTANCE>(GetWindowLongPtr(hwnd, GWLP_HINSTANCE));
-
-     RECT clientRect;
-     if (GetClientRect(hwnd, &clientRect))
-     {
-          SCR_WIDTH = clientRect.right - clientRect.left;
-          SCR_HEIGHT = clientRect.bottom - clientRect.top;
-     }
-     else
-     {
-          std::cerr << "Failed to get client rect.\n";
-     };
-
-     lowResWidth = SCR_WIDTH / pixelScale;
-     lowResHeight = SCR_HEIGHT / pixelScale;
-
-     glfwMakeContextCurrent(window);
-     glfwSetFramebufferSizeCallback(window, framebuffer_size_callback);
-     glfwSetCursorPosCallback(window, mouse_callback);
-     glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
-
-     // glad: load all OpenGL function pointers
-     if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress))
-     {
-          std::cout << "Failed to initialize GLAD" << std::endl;
-          return -1;
-     }
-
-     IMGUI_CHECKVERSION();
-     ImGui::CreateContext();
-     ImGui_ImplGlfw_InitForOpenGL(window, true);
-     ImGui_ImplOpenGL3_Init("#version 460");
-
-     //window corners
-     DWM_WINDOW_CORNER_PREFERENCE preference = DWMWCP_ROUNDSMALL;
-     DwmSetWindowAttribute(
-         hwnd,
-         DWMWA_WINDOW_CORNER_PREFERENCE,
-         &preference,
-         sizeof(preference));
-
+     initGlfw();
+     initImGui();
+     setWindowRounding();
+     setIcon();
      playRandomSong();
 
      glEnable(GL_DEPTH_TEST);
@@ -777,11 +356,10 @@ int main()
           glm::mat4 view = camera.GetViewMatrix();
           glm::mat4 model = glm::mat4(1.0f);
 
-          // use the low-res buffer's own aspect ratio, not SCR_WIDTH/SCR_HEIGHT — lowResWidth/lowResHeight
-          // are each truncated independently when SCR_WIDTH/SCR_HEIGHT don't divide evenly by pixelScale,
-          // so their ratio can drift slightly from the full-res one, stretching everything rendered here
+          // use the low-res buffer's own aspect ratio, not SCR_WIDTH/SCR_HEIGHT
+          // lowResWidth/lowResHeight are each truncated independently when SCR_WIDTH/SCR_HEIGHT don't divide evenly by pixelScale
           glm::mat4 projection = glm::perspective(glm::radians(camera.Zoom), static_cast<float>(lowResWidth) / static_cast<float>(lowResHeight), frustrumNear, frustrumFar);
-
+ 
           int modelLoc = glGetUniformLocation(lightingShader.ID, "model");
           glUniformMatrix4fv(modelLoc, 1, GL_FALSE, glm::value_ptr(model));
           int viewLoc = glGetUniformLocation(lightingShader.ID, "view");
@@ -949,15 +527,7 @@ int main()
           glDrawArrays(GL_TRIANGLES, 0, 6);
           glDisable(GL_BLEND);
 
-          ImGui_ImplOpenGL3_NewFrame();
-          ImGui_ImplGlfw_NewFrame();
-          ImGui::NewFrame();
-
-          if (showImGuiDemo)
-               ImGui::ShowDemoWindow(&showImGuiDemo);
-
-          ImGui::Render();
-          ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+          doImGui();
      };
 
      // render loop
@@ -968,9 +538,11 @@ int main()
           lastFrame = currentFrame;
 
           processInput(window);
-          g_renderFrame();
-
-          glfwSwapBuffers(window);
+          if (SCR_WIDTH != 0 && SCR_HEIGHT != 0)
+          {
+               g_renderFrame();
+               glfwSwapBuffers(window);
+          }
           glfwPollEvents();
      }
 
@@ -1004,65 +576,4 @@ int main()
 
      glfwTerminate();
      return 0;
-}
-
-// process all input
-void processInput(GLFWwindow *window)
-{
-     bool escIsPressed = glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS;
-     int mouseState = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT);
-     bool locked = glfwGetInputMode(window, GLFW_CURSOR) == GLFW_CURSOR_DISABLED;
-     if (escIsPressed && locked)
-     {
-          glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
-     }
-     if (mouseState == GLFW_PRESS && !locked)
-     {
-          double x, y;
-          glfwGetCursorPos(window, &x, &y);
-          lastX = (float)x;
-          lastY = (float)y;
-          firstMouse = false;
-          glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
-     }
-
-     if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS)
-          camera.ProcessKeyboard(FORWARD, deltaTime);
-     if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS)
-          camera.ProcessKeyboard(BACKWARD, deltaTime);
-     if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS)
-          camera.ProcessKeyboard(LEFT, deltaTime);
-     if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS)
-          camera.ProcessKeyboard(RIGHT, deltaTime);
-     
-     static bool shiftWasPressed = false;
-     bool shiftPressed = glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS;
-     if (shiftPressed && !shiftWasPressed)
-          camera.IncreaseSpeed();
-     if (!shiftPressed)
-          camera.ResetSpeed();
-     shiftWasPressed = shiftPressed;
-}
-
-void mouse_callback(GLFWwindow *window, double xposIn, double yposIn)
-{
-     if (glfwGetInputMode(window, GLFW_CURSOR) != GLFW_CURSOR_DISABLED)
-          return;
-     float xpos = static_cast<float>(xposIn);
-     float ypos = static_cast<float>(yposIn);
-
-     if (firstMouse)
-     {
-          lastX = xpos;
-          lastY = ypos;
-          firstMouse = false;
-     }
-
-     float xoffset = xpos - lastX;
-     float yoffset = lastY - ypos; // reversed since y-coordinates go from bottom to top
-
-     lastX = xpos;
-     lastY = ypos;
-
-     camera.ProcessMouseMovement(xoffset, yoffset);
 }

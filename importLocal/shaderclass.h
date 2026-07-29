@@ -10,6 +10,8 @@
 #include <sstream>
 #include <iostream>
 
+#include <windowStuff.h>
+
 class Shader
 {
 public:
@@ -17,7 +19,6 @@ public:
      // constructor generates the shader on the fly
      Shader(const std::string &vertexPath, const std::string &fragmentPath)
      {
-          std::string exeDir = getExecutableDir();
           std::string fullVertexPath = exeDir + vertexPath;
           std::string fullFragmentPath = exeDir + fragmentPath;
 
