@@ -6,6 +6,8 @@
 #include <thread>
 #include <chrono>
 #include <functional>
+#include <vector>
+#include <filesystem>
 
 #include <string>
 // using namespace std
@@ -217,53 +219,60 @@ bool findMenuText(HMENU hMenu, UINT id, wchar_t *buf, int bufSize)
 }
 
 HWND hwnd;
-std::string songPaths[7] = {
-    "echoes fade.mp3",
-    "Forest.mp3",
-    "is gone....mp3",
-    "Level 1205.1.mp3",
-    "prince of darkness.mp3",
-    "Save Room.mp3",
-    "snowfall.mp3"
-};
-std::string currentSongPath, prevSongPath;
+
 std::string songsLocation = "/sound/";
-std::string songPathsOptions[std::size(songPaths)];
+
+// get all songs in folder with UTF-16
+std::vector<std::filesystem::path> listSoundFiles(const std::string &dir)
+{
+     std::vector<std::filesystem::path> files;
+     for (const auto &entry : std::filesystem::directory_iterator(dir))
+     {
+          if (entry.is_regular_file())
+               files.push_back(entry.path());
+     }
+     return files;
+}
+
+std::vector<std::filesystem::path> songPaths = listSoundFiles(exeDir + songsLocation);
+
+std::filesystem::path currentSongPath, prevSongPath;
 
 void playRandomSongNow()
 {
-     if (prevSongPath.size() == 0) {
-          currentSongPath = songPaths[rand() % std::size(songPaths)];
+     if (prevSongPath.empty()) {
+          currentSongPath = songPaths[rand() % songPaths.size()];
      }
      else {
-          // make array songpathsoptions songpaths but without the previously played song
-          int n = sizeof(songPaths) / sizeof(songPaths[0]);
-          copy(songPaths, songPaths + n, songPathsOptions);
-          auto new_end = std::remove(songPathsOptions, songPathsOptions + n, prevSongPath);
-          n = new_end - songPathsOptions; // Update size after removal
+          // songPaths but without the previously played song
+          std::vector<std::filesystem::path> songPathsOptions = songPaths;
+          auto new_end = std::remove(songPathsOptions.begin(), songPathsOptions.end(), prevSongPath);
+          songPathsOptions.erase(new_end, songPathsOptions.end());
 
-          currentSongPath = songPathsOptions[rand() % n];
+          currentSongPath = songPathsOptions[rand() % songPathsOptions.size()];
      }
 
-     mciSendStringA("close bgmusic", NULL, 0, NULL);
+     mciSendStringW(L"close bgmusic", NULL, 0, NULL);
 
-     std::string openCommand = "open \"" + exeDir + songsLocation + currentSongPath + "\" type mpegvideo alias bgmusic";
-     DWORD openResult = mciSendStringA(openCommand.c_str(), NULL, 0, NULL);
-     std::cerr << "Now playing: " << currentSongPath;
+     // use the wide MCI API with the path's native wstring so non-ASCII filenames
+     // reach MCI unmodified instead of being downgraded to the ANSI codepage
+     std::wstring openCommand = L"open \"" + currentSongPath.wstring() + L"\" type mpegvideo alias bgmusic";
+     DWORD openResult = mciSendStringW(openCommand.c_str(), NULL, 0, NULL);
+     std::wcerr << L"Now playing: " << currentSongPath.filename().wstring() << std::endl;
      if (openResult != 0)
      {
-          char mciError[256];
-          mciGetErrorStringA(openResult, mciError, sizeof(mciError));
-          std::cerr << "Error: Could not open sound: " << mciError << std::endl;
+          wchar_t mciError[256];
+          mciGetErrorStringW(openResult, mciError, 256);
+          std::wcerr << L"Error: Could not open sound: " << mciError << std::endl;
           return;
      }
 
-     DWORD playResult = mciSendStringA("play bgmusic notify", NULL, 0, hwnd);
+     DWORD playResult = mciSendStringW(L"play bgmusic notify", NULL, 0, hwnd);
      if (playResult != 0)
      {
-          char mciError[256];
-          mciGetErrorStringA(playResult, mciError, sizeof(mciError));
-          std::cerr << "Error: Could not play sound: " << mciError << std::endl;
+          wchar_t mciError[256];
+          mciGetErrorStringW(playResult, mciError, 256);
+          std::wcerr << L"Error: Could not play sound: " << mciError << std::endl;
      }
      prevSongPath = currentSongPath;
 }
@@ -506,14 +515,16 @@ int main()
      glBindVertexArray(cubeVAO);
      glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
      glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(cubeIndices), cubeIndices, GL_STATIC_DRAW);
-     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)0);
+     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void *)0);
      glEnableVertexAttribArray(0);
+     glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void *)(3 * sizeof(float)));
+     glEnableVertexAttribArray(1);
 
      // lightCubeVAO — same VBO, same position attrib
      unsigned int lightCubeVAO;
      glGenVertexArrays(1, &lightCubeVAO);
      glBindVertexArray(lightCubeVAO);
-     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)0);
+     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void *)0);
      glEnableVertexAttribArray(0);
      glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
 
@@ -523,21 +534,26 @@ int main()
      // sphere
      GenerateSphere(0.5f, 12, 12);
 
-     unsigned int sphereVAO, sphereVBO, sphereEBO;
+     unsigned int sphereVAO, sphereVBO, sphereNormalVBO, sphereEBO;
      glGenVertexArrays(1, &sphereVAO);
      glGenBuffers(1, &sphereVBO);
+     glGenBuffers(1, &sphereNormalVBO);
      glGenBuffers(1, &sphereEBO);
 
      glBindVertexArray(sphereVAO);
 
      glBindBuffer(GL_ARRAY_BUFFER, sphereVBO);
      glBufferData(GL_ARRAY_BUFFER, sphereVertices.size() * sizeof(glm::vec3), sphereVertices.data(), GL_STATIC_DRAW);
+     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(glm::vec3), (void *)0);
+     glEnableVertexAttribArray(0);
+
+     glBindBuffer(GL_ARRAY_BUFFER, sphereNormalVBO);
+     glBufferData(GL_ARRAY_BUFFER, sphereNormals.size() * sizeof(glm::vec3), sphereNormals.data(), GL_STATIC_DRAW);
+     glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(glm::vec3), (void *)0);
+     glEnableVertexAttribArray(1);
 
      glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, sphereEBO);
      glBufferData(GL_ELEMENT_ARRAY_BUFFER, sphereIndices.size() * sizeof(unsigned int), sphereIndices.data(), GL_STATIC_DRAW);
-
-     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(glm::vec3), (void *)0);
-     glEnableVertexAttribArray(0);
 
      glBindBuffer(GL_ARRAY_BUFFER, 0);
      glBindVertexArray(0);
@@ -954,7 +970,7 @@ int main()
      glDeleteFramebuffers(2, pingpongFBO);
      glDeleteTextures(2, pingpongBuffer);
 
-     mciSendStringA("close bgmusic", NULL, 0, NULL);
+     mciSendStringW(L"close bgmusic", NULL, 0, NULL);
 
      glfwTerminate();
      return 0;

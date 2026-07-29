@@ -30,7 +30,7 @@ void main()
     vec3 VertPos = vec3(model * vec4(aPos, 1.0));
     FragPos = VertPos;
 
-    vec3 norm = normalize(mat3(transpose(inverse(model))) * normalize(aPos));
+    vec3 norm = normalize(mat3(transpose(inverse(model))) * aNormal);
     Normal = norm;
     vec3 lightDir = normalize(light.position - VertPos);  
 

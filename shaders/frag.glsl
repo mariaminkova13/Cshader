@@ -6,7 +6,7 @@ in vec3 FragPos;
 in vec3 Normal;
 in vec3 vertexColor;
 
-vec3 viewPos;
+uniform vec3 viewPos;
 
 uniform vec3 fogColor;
 uniform float ambientBrightness;
