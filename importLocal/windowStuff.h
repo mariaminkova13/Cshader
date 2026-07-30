@@ -52,26 +52,6 @@ void framebuffer_size_callback(GLFWwindow *window, int width, int height);
 void mouse_callback(GLFWwindow *window, double xpos, double ypos);
 void processInput(GLFWwindow *window);
 
-bool findMenuText(HMENU hMenu, UINT id, wchar_t *buf, int bufSize)
-{
-     int count = GetMenuItemCount(hMenu);
-     for (int i = 0; i < count; i++)
-     {
-          HMENU sub = GetSubMenu(hMenu, i);
-          if (sub)
-          {
-               if (findMenuText(sub, id, buf, bufSize))
-                    return true;
-          }
-          else if (GetMenuItemID(hMenu, i) == id)
-          {
-               GetMenuStringW(hMenu, i, buf, bufSize, MF_BYPOSITION);
-               return true;
-          }
-     }
-     return false;
-}
-
 HWND hwnd;
 
 std::string songsLocation = "/sound/";
@@ -148,17 +128,8 @@ WNDPROC g_prevWndProc;
 GLFWwindow *g_window = nullptr;
 // Renders and presents one frame; assigned once GL setup finishes so WM_SIZE can force a redraw
 std::function<void()> g_renderFrame;
-bool showImGuiDemo = false;
 
 GLFWwindow *window;
-
-#define IDM_wireframe 1000
-#define IDM_fog 1001
-#define IDM_vig 1002
-#define IDM_bloom 1003
-#define IDM_pixel 1004
-#define IDM_4 1005
-#define IDM_lighting 1006
 
 LRESULT CALLBACK
 WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
@@ -189,36 +160,6 @@ WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                playRandomSong();
           }
           break;
-     }
-     if (msg == WM_COMMAND)
-     {
-          HINSTANCE hInstance = reinterpret_cast<HINSTANCE>(GetWindowLongPtr(hwnd, GWLP_HINSTANCE));
-          UINT id = LOWORD(wParam);
-          switch (id)
-          {
-          case IDM_wireframe:
-               GLint mode[2];
-               glGetIntegerv(GL_POLYGON_MODE, mode);
-               if (mode[0] == GL_LINE)
-                    glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
-               else
-                    glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
-               break;
-          case IDM_fog:
-          case IDM_bloom:
-          case IDM_vig:
-          case IDM_lighting:
-          case IDM_pixel:
-          {
-               showImGuiDemo = true;
-               if (g_renderFrame)
-               {
-                    g_renderFrame();
-                    glfwSwapBuffers(g_window);
-               }
-               break;
-          }
-          }
      }
      return CallWindowProc(g_prevWndProc, hwnd, msg, wParam, lParam);
 }
@@ -322,27 +263,6 @@ void mouse_callback(GLFWwindow *window, double xposIn, double yposIn)
      camera.ProcessMouseMovement(xoffset, yoffset);
 }
 
-void attachMenu(HWND hwnd)
-{
-     HMENU menubar = CreateMenu();
-     HMENU subMenu = CreatePopupMenu();
-
-     AppendMenuW(menubar, MF_STRING, IDM_wireframe, L"Toggle wireframe");
-     AppendMenuW(menubar, MF_STRING, IDM_lighting, L"Lighting");
-     AppendMenuW(menubar, MF_POPUP, IDM_fog, L"Fog");
-     AppendMenuW(menubar, MF_POPUP, (UINT_PTR)subMenu, L"Post-Processing");
-     AppendMenuW(subMenu, MF_STRING, IDM_pixel, L"Resolution");
-     AppendMenuW(subMenu, MF_STRING, IDM_vig, L"Vignette");
-     // AppendMenuW(subMenu, MF_STRING, IDM_3, L"Darkness Effects");
-     AppendMenuW(subMenu, MF_STRING, IDM_bloom, L"Bloom");
-     // AppendMenuW(subMenu, MF_STRING, IDM_3, L"Chromatic Aberration");
-
-     SetMenu(hwnd, menubar);
-
-     // Subclass to receive WM_COMMAND
-     g_prevWndProc = (WNDPROC)SetWindowLongPtr(hwnd, GWLP_WNDPROC, (LONG_PTR)WndProc);
-}
-
 int initGlfw()
 {
      glfwInit();
@@ -354,10 +274,6 @@ int initGlfw()
      window = glfwCreateWindow(1200, 1000, "𝖘𝖆𝖉𝖌𝖗𝖑_𝟎𝟕'𝖘 𝖇𝖊𝖆𝖚𝖙𝖎𝖋𝖚𝖑 𝖘𝖙𝖞𝖑𝖎𝖟𝖊𝖉 𝖘𝖍𝖆𝖉𝖊𝖗", NULL, NULL);
      g_window = window;
      hwnd = glfwGetWin32Window(window);
-
-     // menu
-     attachMenu(hwnd);
-     HINSTANCE hInstance = reinterpret_cast<HINSTANCE>(GetWindowLongPtr(hwnd, GWLP_HINSTANCE));
 
      RECT clientRect;
      if (GetClientRect(hwnd, &clientRect))
@@ -387,14 +303,72 @@ int initGlfw()
      return 0;
 }
 
-ImGuiWindowFlags window_flags = ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoMove;
+ImGuiWindowFlags setting_window_flags = ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove;
+ImGuiWindowFlags window_flags = ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoBackground;
 
 void initImGui(){
      IMGUI_CHECKVERSION();
      ImGui::CreateContext();
-     ImGui::StyleColorsClassic();
      ImGui_ImplGlfw_InitForOpenGL(window, true);
      ImGui_ImplOpenGL3_Init("#version 460");
+
+     ImGui::StyleColorsClassic();
+     ImGui::GetStyle().WindowRounding = 2.5f;
+     ImGui::GetStyle().FrameRounding = 2.5f;
+     ImGui::GetStyle().TabRounding = 2.5f;
+     ImGui::GetStyle().ImageRounding = 2.5f;
+     ImGui::GetStyle().ScrollbarRounding = 2.5f;
+     ImGui::GetStyle().WindowPadding = ImVec2(20, 20);
+     ImGui::GetStyle().FramePadding = ImVec2(20, 10);
+     ImGui::GetStyle().ButtonTextAlign = ImVec2(0.5f, 0.5f);
+     ImGui::GetStyle().WindowMinSize = ImVec2(210, 280);
+     ImGui::GetStyle().FontScaleMain = 1.5f;
+     ImGui::GetStyle().WindowBorderSize = 3.0f;
+     ImGui::GetStyle().Alpha = 0.8f;
+}
+
+void doImGuiSettingsWindow()
+{
+     ImGui::Begin("Settings...", NULL, setting_window_flags);
+
+     ImGuiStyle &style = ImGui::GetStyle();
+     ImVec2 oldPadding = style.FramePadding;
+     style.FramePadding = ImVec2(0, 5);
+
+     ImGui::SeparatorText("Pixelation");
+     if (ImGui::SliderFloat("PixelScale", &pixelScale, 1, 4))
+     { // resize stuff
+          lowResWidth = SCR_WIDTH / pixelScale;
+          lowResHeight = SCR_HEIGHT / pixelScale;
+          glBindFramebuffer(GL_FRAMEBUFFER, pixelFBO);
+          glBindTexture(GL_TEXTURE_2D, pixelColorTexture);
+          glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, lowResWidth, lowResHeight, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
+          glBindRenderbuffer(GL_RENDERBUFFER, pixelRBO);
+          glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, lowResWidth, lowResHeight);
+     }
+
+     if (ImGui::Checkbox("Sharp Upscale", &sharpUpscaleEnabled)){
+          glBindTexture(GL_TEXTURE_2D, pixelColorTexture);
+          glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, lowResWidth, lowResHeight, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
+          if (sharpUpscaleEnabled)
+          {
+               glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+               glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+          }
+          else
+          {
+               glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+               glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+          }
+     }
+
+     if (ImGui::CollapsingHeader("Lighting"))
+     {
+          ImGui::Text("This is the content inside the collapsing header.");
+     }
+
+     style.FramePadding = oldPadding;
+     ImGui::End();
 }
 
 void doImGui(){
@@ -402,14 +376,13 @@ void doImGui(){
      ImGui_ImplGlfw_NewFrame();
      ImGui::NewFrame();
 
-     ImGui::SetNextWindowSize(ImVec2(200, 280), ImGuiCond_FirstUseEver); // 5:7
+     doImGuiSettingsWindow();
 
-     if (showImGuiDemo)
-     {
-          ImGui::Begin("Settings", NULL, window_flags);
-          ImGui::Text("This is a sample window.");
-          ImGui::End();
-     }
+     ImGui::SetNextWindowPos(ImVec2(10, SCR_HEIGHT - 100));
+     ImGui::Begin("info", NULL, window_flags);
+     ImGui::Text("FPS: ");
+     ImGui::Text("Song: ");
+     ImGui::End();
 
      ImGui::Render();
      ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
