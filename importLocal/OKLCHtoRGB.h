@@ -22,9 +22,9 @@ void oklchToRgb(double l, double c, double h, double &r, double &g, double &b)
      double l_ = l + 0.3963377774 * a + 0.2158037573 * b_;
      double m_ = l - 0.1055613458 * a - 0.0638541728 * b_;
      double s_ = l - 0.0894841775 * a - 1.2914855480 * b_;
-     double l_cubed = l_ * l_ * l_;
-     double m_cubed = m_ * m_ * m_;
-     double s_cubed = s_ * s_ * s_;
+     double l_cubed = pow(l_, 3);
+     double m_cubed = pow(m_, 3);
+     double s_cubed = pow(s_, 3);
      r = +4.0767416621 * l_cubed - 3.3077115913 * m_cubed + 0.2309699292 * s_cubed;
      g = -1.2684380046 * l_cubed + 2.6097574011 * m_cubed - 0.3413193965 * s_cubed;
      b = -0.0041960863 * l_cubed - 0.7034186147 * m_cubed + 1.7076147010 * s_cubed;
@@ -37,6 +37,7 @@ void oklchToRgb(double l, double c, double h, double &r, double &g, double &b)
      g = clamp(linearToSrgb(g), 0.0, 1.0);
      b = clamp(linearToSrgb(b), 0.0, 1.0);
 }
+
 int main()
 {
      // Example: Convert OKLCH (Lightness=0.7, Chroma=0.15, Hue=200°) to RGB

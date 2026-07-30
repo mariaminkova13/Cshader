@@ -251,14 +251,9 @@ int main()
      glGenTextures(1, &pixelColorTexture);
      glBindTexture(GL_TEXTURE_2D, pixelColorTexture);
      glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, lowResWidth, lowResHeight, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
-     if (sharpUpscaleEnabled){
-          glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-          glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-     }
-     else {
-          glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-          glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-     }
+     GLint upscaleFilter = sharpUpscaleEnabled ? GL_NEAREST : GL_LINEAR;
+     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, upscaleFilter);
+     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, upscaleFilter);
      glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, pixelColorTexture, 0);
 
      glGenRenderbuffers(1, &pixelRBO);
@@ -295,10 +290,10 @@ int main()
      for (unsigned int i = 0; i < 2; i++)
      {
           glBindTexture(GL_TEXTURE_2D, colorBuffers[i]);
-          glTexImage2D(
-              GL_TEXTURE_2D, 0, GL_RGBA16F, SCR_WIDTH, SCR_HEIGHT, 0, GL_RGBA, GL_FLOAT, NULL);
-          glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-          glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+          glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, lowResWidth, lowResHeight, 0, GL_RGBA, GL_FLOAT, NULL);
+          GLint upscaleFilter = (i == 0 && sharpUpscaleEnabled) ? GL_NEAREST : GL_LINEAR;
+          glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, upscaleFilter);
+          glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, upscaleFilter);
           glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
           glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
           // attach texture to framebuffer
@@ -318,7 +313,7 @@ int main()
      {
           glBindFramebuffer(GL_FRAMEBUFFER, pingpongFBO[i]);
           glBindTexture(GL_TEXTURE_2D, pingpongBuffer[i]);
-          glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, SCR_WIDTH, SCR_HEIGHT, 0, GL_RGBA, GL_FLOAT, NULL);
+          glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, lowResWidth, lowResHeight, 0, GL_RGBA, GL_FLOAT, NULL);
           glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
           glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
           glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
@@ -333,6 +328,14 @@ int main()
 
      // renders and presents one frame; kept separate from the loop below so WM_SIZE can
      // call it directly while Windows' modal resize loop has the main loop frozen
+
+     outlineShader->use();
+     outlineShader->setFloat("outlineWidthPixels", outlineWidthPixels);
+     outlineShader->setVec2("nearFar", frustrumNear, frustrumFar);
+     outlineShader->setVec3("fogColor", fogColor);
+     outlineShader->setFloat("ambientBrightness", ambientBrightness);
+     outlineShader->setFloat("fogDistance", fogDistance);
+
      g_renderFrame = [&]()
      {
           // render the scene into the low-res framebuffer
@@ -448,11 +451,6 @@ int main()
           outlineShader->setMat4("view", view);
           outlineShader->setMat4("projection", projection);
           outlineShader->setVec2("viewportSize", glm::vec2((float)lowResWidth, (float)lowResHeight));
-          outlineShader->setFloat("outlineWidthPixels", outlineWidthPixels);
-          outlineShader->setVec2("nearFar", frustrumNear, frustrumFar);
-          outlineShader->setVec3("fogColor", fogColor);
-          outlineShader->setFloat("ambientBrightness", ambientBrightness);
-          outlineShader->setFloat("fogDistance", fogDistance);
 
           glBindVertexArray(cubeVAO);
           for (unsigned int i = 0; i < 10; i++)
@@ -469,8 +467,11 @@ int main()
           glStencilFunc(GL_ALWAYS, 1, 0xFF);
 
           // buffer while extracting the bright areas into colorBuffers[1] for bloom
+          // stays at low-res: blurring at full screen resolution would waste most of
+          // its cost upscaling detail bloom doesn't need, and it'd stop pixelScale
+          // from controlling this pass's cost
           glBindFramebuffer(GL_FRAMEBUFFER, hdrFBO);
-          glViewport(0, 0, SCR_WIDTH, SCR_HEIGHT);
+          glViewport(0, 0, lowResWidth, lowResHeight);
           glDisable(GL_DEPTH_TEST);
           glClear(GL_COLOR_BUFFER_BIT);
 
@@ -546,9 +547,9 @@ int main()
           glfwPollEvents();
      }
 
+     // clean up
      g_renderFrame = nullptr;
 
-     // clean up
      glDeleteVertexArrays(1, &cubeVAO);
      glDeleteVertexArrays(1, &lightCubeVAO);
      glDeleteVertexArrays(1, &sphereVAO);
@@ -572,7 +573,8 @@ int main()
 
      ImGui_ImplOpenGL3_Shutdown();
      ImGui_ImplGlfw_Shutdown();
-     ImGui::DestroyContext();
+     // ImGui::DestroyContext(); FIXMR
+     //TODO also clean up shaders
 
      glfwTerminate();
      return 0;

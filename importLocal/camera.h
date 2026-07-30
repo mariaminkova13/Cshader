@@ -111,7 +111,7 @@ public:
      // }
 
      void IncreaseSpeed(){
-          MovementSpeed += 1.5;
+          MovementSpeed += 1.75;
      }
 
      void ResetSpeed()

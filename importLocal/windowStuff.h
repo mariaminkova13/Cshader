@@ -7,6 +7,7 @@
 #include <vector>
 #include <algorithm>
 #include <functional>
+#include <string>
 
 #define GLFW_EXPOSE_NATIVE_WIN32
 #include <GLFW/glfw3native.h>
@@ -20,7 +21,6 @@
 #include <imgui/imgui.h>
 #include <imgui/backends/imgui_impl_glfw.h>
 #include <imgui/backends/imgui_impl_opengl3.h>
-#define IMGUI_DISABLE_DEFAULT_FONT
 #define IMGUI_DISABLE_OBSOLETE_FUNCTIONS
 
 #include <camera.h>
@@ -31,6 +31,8 @@
 // that reference lightingShader run after that point, e.g. via doImGui()
 Shader *lightingShader = nullptr;
 Shader *outlineShader = nullptr;
+
+ImFont *japaneseFont = nullptr;
 
 bool firstMouse = true;
 
@@ -53,6 +55,18 @@ std::string getExecutableDir(){
 }
 
 std::string exeDir = getExecutableDir();
+
+// ImGui expects UTF-8; std::filesystem::path::string() narrows using the
+// current codepage instead, which turns non-ASCII characters into '?'
+std::string wideToUtf8(const std::wstring &wide)
+{
+     if (wide.empty())
+          return std::string();
+     int size = WideCharToMultiByte(CP_UTF8, 0, wide.c_str(), (int)wide.size(), NULL, 0, NULL, NULL);
+     std::string utf8(size, '\0');
+     WideCharToMultiByte(CP_UTF8, 0, wide.c_str(), (int)wide.size(), utf8.data(), size, NULL, NULL);
+     return utf8;
+}
 
 void framebuffer_size_callback(GLFWwindow *window, int width, int height);
 void mouse_callback(GLFWwindow *window, double xpos, double ypos);
@@ -184,12 +198,12 @@ void framebuffer_size_callback(GLFWwindow *window, int width, int height)
      lowResWidth = SCR_WIDTH / pixelScale;
      lowResHeight = SCR_HEIGHT / pixelScale;
 
-     // resize color buffer
+     // resize color buffer (low-res: bloom extraction + blur run at pixelation resolution)
      glBindFramebuffer(GL_FRAMEBUFFER, hdrFBO);
      for (unsigned int i = 0; i < 2; i++)
      {
           glBindTexture(GL_TEXTURE_2D, colorBuffers[i]);
-          glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, SCR_WIDTH, SCR_HEIGHT, 0, GL_RGBA, GL_FLOAT, NULL);
+          glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, lowResWidth, lowResHeight, 0, GL_RGBA, GL_FLOAT, NULL);
      }
 
      // resize pixel buffer
@@ -204,7 +218,7 @@ void framebuffer_size_callback(GLFWwindow *window, int width, int height)
      {
           glBindFramebuffer(GL_FRAMEBUFFER, pingpongFBO[i]);
           glBindTexture(GL_TEXTURE_2D, pingpongBuffer[i]);
-          glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, SCR_WIDTH, SCR_HEIGHT, 0, GL_RGBA, GL_FLOAT, NULL);
+          glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, lowResWidth, lowResHeight, 0, GL_RGBA, GL_FLOAT, NULL);
      }
 
      glBindFramebuffer(GL_FRAMEBUFFER, 0);
@@ -289,6 +303,7 @@ int initGlfw()
      window = glfwCreateWindow(1200, 1000, "𝖘𝖆𝖉𝖌𝖗𝖑_𝟎𝟕'𝖘 𝖇𝖊𝖆𝖚𝖙𝖎𝖋𝖚𝖑 𝖘𝖙𝖞𝖑𝖎𝖟𝖊𝖉 𝖘𝖍𝖆𝖉𝖊𝖗", NULL, NULL);
      g_window = window;
      hwnd = glfwGetWin32Window(window);
+     g_prevWndProc = (WNDPROC)SetWindowLongPtr(hwnd, GWLP_WNDPROC, (LONG_PTR)WndProc);
 
      RECT clientRect;
      if (GetClientRect(hwnd, &clientRect))
@@ -318,14 +333,20 @@ int initGlfw()
      return 0;
 }
 
-ImGuiWindowFlags setting_window_flags = ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove;
-ImGuiWindowFlags window_flags = ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoBackground;
+ImGuiWindowFlags setting_window_flags = ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_AlwaysAutoResize;
+ImGuiWindowFlags window_flags = ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_AlwaysAutoResize;
 
 void initImGui(){
      IMGUI_CHECKVERSION();
      ImGui::CreateContext();
      ImGui_ImplGlfw_InitForOpenGL(window, true);
      ImGui_ImplOpenGL3_Init("#version 460");
+
+     ImGuiIO &io = ImGui::GetIO();
+     ImFontConfig msGothicConfig;
+     msGothicConfig.FontNo = 2; //FIXMe
+     japaneseFont = io.Fonts->AddFontFromFileTTF("C:\\Windows\\Fonts\\msgothic.ttc", 18.0f, &msGothicConfig, io.Fonts->GetGlyphRangesJapanese());
+     io.FontDefault = io.Fonts->AddFontFromFileTTF("C:\\Windows\\Fonts\\consola.ttf", 18.0f);
 
      ImGui::StyleColorsClassic();
      ImGui::GetStyle().WindowRounding = 2.5f;
@@ -336,24 +357,13 @@ void initImGui(){
      ImGui::GetStyle().WindowPadding = ImVec2(20, 20);
      ImGui::GetStyle().FramePadding = ImVec2(20, 10);
      ImGui::GetStyle().ButtonTextAlign = ImVec2(0.5f, 0.5f);
-     ImGui::GetStyle().FontScaleMain = 1.5f;
+     ImGui::GetStyle().FontScaleMain = 1.25f;
      ImGui::GetStyle().WindowBorderSize = 3.0f;
      ImGui::GetStyle().Alpha = 0.8f;
 }
 
-void getSettingsWindowRect()
-{
-     ImVec2 settingsPos = ImGui::GetWindowPos();
-     ImVec2 settingsSize = ImGui::GetWindowSize();
-     settingsLeft = settingsPos.x;
-     settingsRight = settingsPos.x + settingsSize.x;
-     settingsTop = settingsPos.y;
-     settingsBottom = settingsPos.y + settingsSize.y;
-}
-
 void doImGuiSettingsWindow()
 {
-     ImGui::SetNextWindowSize(ImVec2(480, 640));
      ImGui::Begin("Settings...", NULL, setting_window_flags);
 
      if (ImGui::CollapsingHeader("Lighting"))
@@ -364,7 +374,7 @@ void doImGuiSettingsWindow()
      ImGuiStyle &style = ImGui::GetStyle();
      ImVec2 oldPadding = style.FramePadding;
      style.FramePadding = ImVec2(0, 5);
-
+//FIXME sound stops playing after awhile
      ImGui::SeparatorText("Pixelation");
      if (ImGui::SliderFloat("pixelScale", &pixelScale, 1, 4))
      { // resize stuff
@@ -375,32 +385,52 @@ void doImGuiSettingsWindow()
           glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, lowResWidth, lowResHeight, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
           glBindRenderbuffer(GL_RENDERBUFFER, pixelRBO);
           glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, lowResWidth, lowResHeight);
+
+          glBindFramebuffer(GL_FRAMEBUFFER, hdrFBO);
+          for (unsigned int i = 0; i < 2; i++)
+          {
+               glBindTexture(GL_TEXTURE_2D, colorBuffers[i]);
+               glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, lowResWidth, lowResHeight, 0, GL_RGBA, GL_FLOAT, NULL);
+          }
+          for (unsigned int i = 0; i < 2; i++)
+          {
+               glBindFramebuffer(GL_FRAMEBUFFER, pingpongFBO[i]);
+               glBindTexture(GL_TEXTURE_2D, pingpongBuffer[i]);
+               glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, lowResWidth, lowResHeight, 0, GL_RGBA, GL_FLOAT, NULL);
+          }
+          glBindFramebuffer(GL_FRAMEBUFFER, 0);
      }
 
      if (ImGui::Checkbox("Sharp Upscale", &sharpUpscaleEnabled)){
+          GLint upscaleFilter = sharpUpscaleEnabled ? GL_NEAREST : GL_LINEAR;
+
           glBindTexture(GL_TEXTURE_2D, pixelColorTexture);
           glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, lowResWidth, lowResHeight, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
-          if (sharpUpscaleEnabled)
-          {
-               glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-               glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-          }
-          else
-          {
-               glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-               glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-          }
+          glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, upscaleFilter);
+          glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, upscaleFilter);
+
+          glBindTexture(GL_TEXTURE_2D, colorBuffers[0]);
+          glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, upscaleFilter);
+          glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, upscaleFilter);
      }
 
      ImGui::SeparatorText("Fog");
-     if (ImGui::SliderFloat("fogDistance", &fogDistance, 2, 80)){
-         lightingShader->setFloat("fogDistance", fogDistance); //fixme
+     if (ImGui::SliderFloat("fogDistance", &fogDistance, 10, 60)){
+         lightingShader->use();
+         lightingShader->setFloat("fogDistance", fogDistance);
+         outlineShader->use();
          outlineShader->setFloat("fogDistance", fogDistance);
      }
 
      style.FramePadding = oldPadding;
 
-     getSettingsWindowRect();
+     // update rect
+     ImVec2 settingsPos = ImGui::GetWindowPos();
+     ImVec2 settingsSize = ImGui::GetWindowSize();
+     settingsLeft = settingsPos.x;
+     settingsRight = settingsPos.x + settingsSize.x;
+     settingsTop = settingsPos.y;
+     settingsBottom = settingsPos.y + settingsSize.y;
 
      ImGui::End();
 }
@@ -414,8 +444,13 @@ void doImGui(){
 
      ImGui::SetNextWindowPos(ImVec2(10, SCR_HEIGHT - 100));
      ImGui::Begin("info", NULL, window_flags);
-     ImGui::Text("FPS: ");
-     ImGui::Text("Song: ");
+     ImGui::Text("FPS: %.0f", ImGui::GetIO().Framerate);
+
+     std::string songName = wideToUtf8(currentSongPath.filename().wstring());
+     if (currentSongPath.empty()) {
+          songName = "[none]";
+     }
+     ImGui::Text("Song: %s", songName.c_str());
      ImGui::End();
 
      ImGui::Render();
