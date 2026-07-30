@@ -10,7 +10,7 @@
 #include <sstream>
 #include <iostream>
 
-#include <windowStuff.h>
+extern std::string exeDir;
 
 class Shader
 {

@@ -25,6 +25,12 @@
 
 #include <camera.h>
 #include <config.h>
+#include <shaderclass.h>
+
+// constructed after GL context init (see main()); functions in this header
+// that reference lightingShader run after that point, e.g. via doImGui()
+Shader *lightingShader = nullptr;
+Shader *outlineShader = nullptr;
 
 bool firstMouse = true;
 
@@ -51,6 +57,8 @@ std::string exeDir = getExecutableDir();
 void framebuffer_size_callback(GLFWwindow *window, int width, int height);
 void mouse_callback(GLFWwindow *window, double xpos, double ypos);
 void processInput(GLFWwindow *window);
+
+unsigned int settingsLeft, settingsRight, settingsTop, settingsBottom;
 
 HWND hwnd;
 
@@ -208,6 +216,7 @@ void processInput(GLFWwindow *window)
      bool escIsPressed = glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS;
      int mouseState = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT);
      bool locked = glfwGetInputMode(window, GLFW_CURSOR) == GLFW_CURSOR_DISABLED;
+     
      if (escIsPressed && locked)
      {
           glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
@@ -216,6 +225,12 @@ void processInput(GLFWwindow *window)
      {
           double x, y;
           glfwGetCursorPos(window, &x, &y);
+
+          if (x > settingsLeft && x < settingsRight && y > settingsTop && y < settingsBottom)
+          {
+               return;
+          }
+
           lastX = (float)x;
           lastY = (float)y;
           firstMouse = false;
@@ -321,22 +336,37 @@ void initImGui(){
      ImGui::GetStyle().WindowPadding = ImVec2(20, 20);
      ImGui::GetStyle().FramePadding = ImVec2(20, 10);
      ImGui::GetStyle().ButtonTextAlign = ImVec2(0.5f, 0.5f);
-     ImGui::GetStyle().WindowMinSize = ImVec2(210, 280);
      ImGui::GetStyle().FontScaleMain = 1.5f;
      ImGui::GetStyle().WindowBorderSize = 3.0f;
      ImGui::GetStyle().Alpha = 0.8f;
 }
 
+void getSettingsWindowRect()
+{
+     ImVec2 settingsPos = ImGui::GetWindowPos();
+     ImVec2 settingsSize = ImGui::GetWindowSize();
+     settingsLeft = settingsPos.x;
+     settingsRight = settingsPos.x + settingsSize.x;
+     settingsTop = settingsPos.y;
+     settingsBottom = settingsPos.y + settingsSize.y;
+}
+
 void doImGuiSettingsWindow()
 {
+     ImGui::SetNextWindowSize(ImVec2(480, 640));
      ImGui::Begin("Settings...", NULL, setting_window_flags);
+
+     if (ImGui::CollapsingHeader("Lighting"))
+     {
+          ImGui::Text("This is the content inside the collapsing header.");
+     }
 
      ImGuiStyle &style = ImGui::GetStyle();
      ImVec2 oldPadding = style.FramePadding;
      style.FramePadding = ImVec2(0, 5);
 
      ImGui::SeparatorText("Pixelation");
-     if (ImGui::SliderFloat("PixelScale", &pixelScale, 1, 4))
+     if (ImGui::SliderFloat("pixelScale", &pixelScale, 1, 4))
      { // resize stuff
           lowResWidth = SCR_WIDTH / pixelScale;
           lowResHeight = SCR_HEIGHT / pixelScale;
@@ -362,12 +392,16 @@ void doImGuiSettingsWindow()
           }
      }
 
-     if (ImGui::CollapsingHeader("Lighting"))
-     {
-          ImGui::Text("This is the content inside the collapsing header.");
+     ImGui::SeparatorText("Fog");
+     if (ImGui::SliderFloat("fogDistance", &fogDistance, 2, 80)){
+         lightingShader->setFloat("fogDistance", fogDistance); //fixme
+         outlineShader->setFloat("fogDistance", fogDistance);
      }
 
      style.FramePadding = oldPadding;
+
+     getSettingsWindowRect();
+
      ImGui::End();
 }
 

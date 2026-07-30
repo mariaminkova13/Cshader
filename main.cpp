@@ -76,14 +76,14 @@ int main()
      glEnable(GL_DEPTH_TEST);
      glEnable(GL_STENCIL_TEST);
 
-     Shader lightingShader("/shaders/vert.glsl", "/shaders/frag.glsl");
+     lightingShader = new Shader("/shaders/vert.glsl", "/shaders/frag.glsl");
      Shader lightCubeShader("/shaders/vert.glsl", "/shaders/lightSource-frag.glsl");
      Shader pixelShader("/shaders/effects/screen.vert.glsl", "/shaders/effects/pixel.frag.glsl");
      Shader bloomShader("/shaders/effects/screen.vert.glsl", "/shaders/effects/hdr/bloom.frag.glsl");
      Shader blurShader("/shaders/effects/screen.vert.glsl", "/shaders/effects/blur.frag.glsl");
      Shader bloomBlendShader("/shaders/effects/screen.vert.glsl", "/shaders/effects/hdr/bloomBlend.frag.glsl");
      Shader vignetteShader("/shaders/effects/screen.vert.glsl", "/shaders/effects/vig.frag.glsl");
-     Shader outlineShader("/shaders/effects/outline/outline.vert.glsl", "/shaders/effects/outline/singleColor.frag.glsl");
+     outlineShader = new Shader("/shaders/effects/outline/outline.vert.glsl", "/shaders/effects/outline/singleColor.frag.glsl");
 
      glm::vec3 cubePositions[] = {
          glm::vec3(0.0f, 0.0f, -2.0f),
@@ -196,27 +196,27 @@ int main()
      }
      stbi_image_free(data);
 
-     lightingShader.use();
-     lightingShader.setVec3("fogColor", fogColor);
-     lightingShader.setFloat("fogDistance", fogDistance);
+     lightingShader->use();
+     lightingShader->setVec3("fogColor", fogColor);
+     lightingShader->setFloat("fogDistance", fogDistance);
 
      const float frustrumNear = 0.1f;
      const float frustrumFar = 100.0f;
-     lightingShader.setVec2("nearFar", frustrumNear, frustrumFar);
+     lightingShader->setVec2("nearFar", frustrumNear, frustrumFar);
 
-     glUniform1i(glGetUniformLocation(lightingShader.ID, "texture1"), 0);
-     lightingShader.setInt("texture2", 1);
+     glUniform1i(glGetUniformLocation(lightingShader->ID, "texture1"), 0);
+     lightingShader->setInt("texture2", 1);
 
      // glm::vec3 lightColor(0.8f, 0.75f, 0.663f);
      glm::vec3 lightColor(2.0f, 2.0f, 2.0f);
-     lightingShader.setVec3("objectColor", 0.3f, 0.3f, 0.3f);
-     lightingShader.setVec3("ambientColor", 0.0f, 0.0f, 1.0f);
-     lightingShader.setFloat("ambientBrightness", ambientBrightness);
-     lightingShader.setVec3("light.color", lightColor);
-     lightingShader.setVec3("light.position", lightPos);
-     lightingShader.setFloat("light.constant", 1.0f);
-     lightingShader.setFloat("light.linear", 0.09f);
-     lightingShader.setFloat("light.quadratic", 0.032f);
+     lightingShader->setVec3("objectColor", 0.3f, 0.3f, 0.3f);
+     lightingShader->setVec3("ambientColor", 0.0f, 0.0f, 1.0f);
+     lightingShader->setFloat("ambientBrightness", ambientBrightness);
+     lightingShader->setVec3("light.color", lightColor);
+     lightingShader->setVec3("light.position", lightPos);
+     lightingShader->setFloat("light.constant", 1.0f);
+     lightingShader->setFloat("light.linear", 0.09f);
+     lightingShader->setFloat("light.quadratic", 0.032f);
 
      lightCubeShader.use();
      lightCubeShader.setVec3("lightColor", lightColor);
@@ -351,7 +351,7 @@ int main()
           glActiveTexture(GL_TEXTURE1);
           glBindTexture(GL_TEXTURE_2D, texture2);
 
-          lightingShader.use();
+          lightingShader->use();
 
           glm::mat4 view = camera.GetViewMatrix();
           glm::mat4 model = glm::mat4(1.0f);
@@ -360,14 +360,14 @@ int main()
           // lowResWidth/lowResHeight are each truncated independently when SCR_WIDTH/SCR_HEIGHT don't divide evenly by pixelScale
           glm::mat4 projection = glm::perspective(glm::radians(camera.Zoom), static_cast<float>(lowResWidth) / static_cast<float>(lowResHeight), frustrumNear, frustrumFar);
  
-          int modelLoc = glGetUniformLocation(lightingShader.ID, "model");
+          int modelLoc = glGetUniformLocation(lightingShader->ID, "model");
           glUniformMatrix4fv(modelLoc, 1, GL_FALSE, glm::value_ptr(model));
-          int viewLoc = glGetUniformLocation(lightingShader.ID, "view");
+          int viewLoc = glGetUniformLocation(lightingShader->ID, "view");
           glUniformMatrix4fv(viewLoc, 1, GL_FALSE, glm::value_ptr(view));
-          int projectionLoc = glGetUniformLocation(lightingShader.ID, "projection");
+          int projectionLoc = glGetUniformLocation(lightingShader->ID, "projection");
           glUniformMatrix4fv(projectionLoc, 1, GL_FALSE, glm::value_ptr(projection));
 
-          lightingShader.setVec3("viewPos", camera.Position);
+          lightingShader->setVec3("viewPos", camera.Position);
 
           // write 1 into the stencil buffer wherever the outlined objects (cubes + sphere) are drawn
           glStencilFunc(GL_ALWAYS, 1, 0xFF);
@@ -384,7 +384,7 @@ int main()
                float angle = 20.0f * i + (float)glfwGetTime() * 50.0f;
                model = glm::rotate(model, glm::radians(angle), glm::vec3(1.0f, 0.3f, 0.5f));
                cubeModels[i] = model;
-               lightingShader.setMat4("model", model);
+               lightingShader->setMat4("model", model);
 
                glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0);
           }
@@ -396,7 +396,7 @@ int main()
           model = glm::translate(model, glm::vec3(1.0f, 0.0f, 0.0f));
           model = glm::rotate(model, glm::radians(20.0f + (float)glfwGetTime() * 50.0f), glm::vec3(1.0f, 0.3f, 0.5f));
           glm::mat4 sphereModel = model;
-          lightingShader.setMat4("model", model);
+          lightingShader->setMat4("model", model);
 
           glDrawElements(GL_TRIANGLES, (GLsizei)sphereIndices.size(), GL_UNSIGNED_INT, 0);
 
@@ -444,25 +444,25 @@ int main()
           // depth test stays on: the outline only shifts x/y in screen space (see
           // outline-vert.glsl), so its depth still matches the surface it came from,
           // which lets nearer objects like the light cube correctly occlude it
-          outlineShader.use();
-          outlineShader.setMat4("view", view);
-          outlineShader.setMat4("projection", projection);
-          outlineShader.setVec2("viewportSize", glm::vec2((float)lowResWidth, (float)lowResHeight));
-          outlineShader.setFloat("outlineWidthPixels", outlineWidthPixels);
-          outlineShader.setVec2("nearFar", frustrumNear, frustrumFar);
-          outlineShader.setVec3("fogColor", fogColor);
-          outlineShader.setFloat("ambientBrightness", ambientBrightness);
-          outlineShader.setFloat("fogDistance", fogDistance);
+          outlineShader->use();
+          outlineShader->setMat4("view", view);
+          outlineShader->setMat4("projection", projection);
+          outlineShader->setVec2("viewportSize", glm::vec2((float)lowResWidth, (float)lowResHeight));
+          outlineShader->setFloat("outlineWidthPixels", outlineWidthPixels);
+          outlineShader->setVec2("nearFar", frustrumNear, frustrumFar);
+          outlineShader->setVec3("fogColor", fogColor);
+          outlineShader->setFloat("ambientBrightness", ambientBrightness);
+          outlineShader->setFloat("fogDistance", fogDistance);
 
           glBindVertexArray(cubeVAO);
           for (unsigned int i = 0; i < 10; i++)
           {
-               outlineShader.setMat4("model", cubeModels[i]);
+               outlineShader->setMat4("model", cubeModels[i]);
                glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0);
           }
 
           glBindVertexArray(sphereVAO);
-          outlineShader.setMat4("model", sphereModel);
+          outlineShader->setMat4("model", sphereModel);
           glDrawElements(GL_TRIANGLES, (GLsizei)sphereIndices.size(), GL_UNSIGNED_INT, 0);
 
           glStencilMask(0xFF);
