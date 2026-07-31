@@ -241,25 +241,44 @@ void processInput(GLFWwindow *window)
      bool escIsPressed = glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS;
      int mouseState = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT);
      bool locked = glfwGetInputMode(window, GLFW_CURSOR) == GLFW_CURSOR_DISABLED;
-     
+
+     static bool mouseWasPressed = false;
+     static bool dragStartedOnSettings = false;
+
      if (escIsPressed && locked)
      {
           glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
      }
-     if (mouseState == GLFW_PRESS && !locked)
-     {
-          double x, y;
-          glfwGetCursorPos(window, &x, &y);
 
-          if (x > settingsLeft && x < settingsRight && y > settingsTop && y < settingsBottom)
+     if (mouseState == GLFW_PRESS)
+     {
+          if (!mouseWasPressed)
+          {
+               double startX, startY;
+               glfwGetCursorPos(window, &startX, &startY);
+               dragStartedOnSettings = startX > settingsLeft && startX < settingsRight && startY > settingsTop && startY < settingsBottom;
+          }
+          mouseWasPressed = true;
+
+          if (!locked && dragStartedOnSettings)
           {
                return;
           }
 
-          lastX = (float)x;
-          lastY = (float)y;
-          firstMouse = false;
-          glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
+          if (!locked)
+          {
+               double x, y;
+               glfwGetCursorPos(window, &x, &y);
+
+               lastX = (float)x;
+               lastY = (float)y;
+               firstMouse = false;
+               glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
+          }
+     }
+     else
+     {
+          mouseWasPressed = false;
      }
 
      if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS)
