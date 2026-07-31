@@ -16,12 +16,9 @@
 #define STB_IMAGE_IMPLEMENTATION
 #include <stb_image.h>
 
-unsigned int SCR_WIDTH, SCR_HEIGHT;
-unsigned int lowResWidth, lowResHeight, pixelFBO, pixelColorTexture, pixelRBO;
-unsigned int pingpongFBO[2];
-unsigned int pingpongBuffer[2];
-unsigned int hdrFBO;
-unsigned int colorBuffers[2];
+unsigned int SCR_WIDTH, SCR_HEIGHT, lowResWidth, lowResHeight;
+unsigned int pixelFBO, pixelColorTexture, pixelRBO, colorCompressionFBO, compressedColorTexture;
+unsigned int pingpongFBO[2], pingpongBuffer[2], hdrFBO, colorBuffers[2];
 
 #include <camera.h>
 Camera camera(glm::vec3(0.0f, 0.0f, 3.0f));
@@ -33,6 +30,7 @@ float lastFrame = 0.0f; // Time of last frame
 #include <shaderclass.h>
 #include <shapes.h>
 #include <config.h>
+// #include <models.h> todo wtf how to do this?
 
 unsigned int quadVAO;
 void RenderQuad()
@@ -76,14 +74,14 @@ int main()
      glEnable(GL_DEPTH_TEST);
      glEnable(GL_STENCIL_TEST);
 
-     lightingShader = new Shader("/shaders/vert.glsl", "/shaders/frag.glsl");
-     Shader lightCubeShader("/shaders/vert.glsl", "/shaders/lightSource-frag.glsl");
-     Shader pixelShader("/shaders/effects/screen.vert.glsl", "/shaders/effects/pixel.frag.glsl");
-     Shader bloomShader("/shaders/effects/screen.vert.glsl", "/shaders/effects/hdr/bloom.frag.glsl");
-     Shader blurShader("/shaders/effects/screen.vert.glsl", "/shaders/effects/blur.frag.glsl");
-     Shader bloomBlendShader("/shaders/effects/screen.vert.glsl", "/shaders/effects/hdr/bloomBlend.frag.glsl");
-     Shader vignetteShader("/shaders/effects/screen.vert.glsl", "/shaders/effects/vig.frag.glsl");
-     outlineShader = new Shader("/shaders/effects/outline/outline.vert.glsl", "/shaders/effects/outline/singleColor.frag.glsl");
+     lightingShader = new Shader("vert.glsl", "frag.glsl");
+     Shader lightCubeShader("vert.glsl", "lightSource-frag.glsl");
+     Shader bloomShader("effects/screen.vert.glsl", "effects/hdr/bloom.frag.glsl");
+     Shader blurShader("effects/screen.vert.glsl", "effects/blur.frag.glsl");
+     Shader bloomBlendShader("effects/screen.vert.glsl", "effects/hdr/bloomBlend.frag.glsl");
+     vignetteShader = new Shader("effects/screen.vert.glsl", "effects/vig.frag.glsl");
+     ditherShader = new Shader("effects/screen.vert.glsl", "effects/dither.frag.glsl");
+     outlineShader = new Shader("effects/outline/outline.vert.glsl", "effects/outline/singleColor.frag.glsl");
 
      glm::vec3 cubePositions[] = {
          glm::vec3(0.0f, 0.0f, -2.0f),
@@ -199,6 +197,7 @@ int main()
      lightingShader->use();
      lightingShader->setVec3("fogColor", fogColor);
      lightingShader->setFloat("fogDistance", fogDistance);
+     setupMaterials();
 
      const float frustrumNear = 0.1f;
      const float frustrumFar = 100.0f;
@@ -265,13 +264,30 @@ int main()
      //      std::cout << "ERROR: pixelation framebuffer is not complete!" << std::endl;
      glBindFramebuffer(GL_FRAMEBUFFER, 0);
 
-     pixelShader.use();
-     pixelShader.setInt("screenTexture", 0);
+     // color compression: separate buffer so the compressed result survives past the
+     // bloom pass instead of being overwritten by it
+     glGenFramebuffers(1, &colorCompressionFBO);
+     glBindFramebuffer(GL_FRAMEBUFFER, colorCompressionFBO);
+
+     glGenTextures(1, &compressedColorTexture);
+     glBindTexture(GL_TEXTURE_2D, compressedColorTexture);
+     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, lowResWidth, lowResHeight, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
+     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, upscaleFilter);
+     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, upscaleFilter);
+     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, compressedColorTexture, 0);
+
+     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 
      glEnable(GL_DEPTH_TEST);
      glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
 
      glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+
+     ditherShader->use();
+     ditherShader->setInt("image", 0);
+     ditherShader->setInt("colorCount", colorCount);
+     ditherShader->setVec2("screenResolution", lowResWidth, lowResHeight);
+     ditherShader->setFloat("ditherStrength", ditherStrength);
 
      bloomShader.use();
      bloomShader.setInt("screenTexture", 0);
@@ -335,6 +351,10 @@ int main()
      outlineShader->setVec3("fogColor", fogColor);
      outlineShader->setFloat("ambientBrightness", ambientBrightness);
      outlineShader->setFloat("fogDistance", fogDistance);
+
+     vignetteShader->use();
+     vignetteShader->setFloat("vigExtent", vigExtent);
+     vignetteShader->setFloat("vigIntensity", vigIntensity);
 
      g_renderFrame = [&]()
      {
@@ -470,14 +490,25 @@ int main()
           // stays at low-res: blurring at full screen resolution would waste most of
           // its cost upscaling detail bloom doesn't need, and it'd stop pixelScale
           // from controlling this pass's cost
-          glBindFramebuffer(GL_FRAMEBUFFER, hdrFBO);
-          glViewport(0, 0, lowResWidth, lowResHeight);
           glDisable(GL_DEPTH_TEST);
+
+          // color compression: quantize pixelColorTexture into its own buffer so the
+          // bloom pass below reads the compressed colors instead of clobbering them
+
+          ditherShader->use();
+          glActiveTexture(GL_TEXTURE0);
+          glBindFramebuffer(GL_FRAMEBUFFER, colorCompressionFBO);
+          glViewport(0, 0, lowResWidth, lowResHeight);
           glClear(GL_COLOR_BUFFER_BIT);
+          glBindTexture(GL_TEXTURE_2D, pixelColorTexture);
+          RenderQuad();
 
           bloomShader.use();
           glActiveTexture(GL_TEXTURE0);
-          glBindTexture(GL_TEXTURE_2D, pixelColorTexture);
+          glBindFramebuffer(GL_FRAMEBUFFER, hdrFBO);
+          glViewport(0, 0, lowResWidth, lowResHeight);
+          glClear(GL_COLOR_BUFFER_BIT);
+          glBindTexture(GL_TEXTURE_2D, compressedColorTexture);
           RenderQuad();
 
           // blur the bright-pass buffer back and forth across the ping-pong buffers
@@ -522,7 +553,7 @@ int main()
           RenderQuad();
 
           // vignette
-          vignetteShader.use();
+          vignetteShader->use();
           glEnable(GL_BLEND);
           glBlendFunc(GL_DST_COLOR, GL_ZERO);
           glDrawArrays(GL_TRIANGLES, 0, 6);
@@ -531,7 +562,6 @@ int main()
           doImGui();
      };
 
-     // render loop
      while (!glfwWindowShouldClose(window))
      {
           currentFrame = (float)glfwGetTime();
@@ -563,6 +593,9 @@ int main()
      glDeleteFramebuffers(1, &pixelFBO);
      glDeleteTextures(1, &pixelColorTexture);
      glDeleteRenderbuffers(1, &pixelRBO);
+
+     glDeleteFramebuffers(1, &colorCompressionFBO);
+     glDeleteTextures(1, &compressedColorTexture);
 
      glDeleteFramebuffers(1, &hdrFBO);
      glDeleteTextures(2, colorBuffers);

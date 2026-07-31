@@ -9,7 +9,6 @@ uniform mat4 model;
 uniform mat4 view;
 uniform mat4 projection;
 
-uniform vec3 objectColor;
 uniform vec3 ambientColor;
 uniform float ambientBrightness;
 
@@ -22,6 +21,13 @@ struct Light {
     float quadratic;
 }; 
 
+struct Material {
+    vec4 specularColor;
+    float shininess;
+    vec3 objectColor;
+};
+
+uniform Material waxyThing;
 uniform Light light;
 
 void main()
@@ -42,5 +48,5 @@ void main()
     diffuse *= attenuation;
 
     //TODO fix ambient color. Lower opacity with mix()? to make shadows bluer use blending
-    vertexColor = (diffuse + ambientBrightness) * objectColor;
+    vertexColor = (diffuse + ambientBrightness) * waxyThing.objectColor;
 }

@@ -64,6 +64,7 @@ if errorlevel 1 (
     echo Copying DLLs...
     copy /y "C:\msys64\ucrt64\bin\glfw3.dll" "%PROJ%bin\" >nul
     copy /y "C:\msys64\ucrt64\bin\libwinpthread-1.dll" "%PROJ%bin\" >nul
+    @REM copy /y "C:\Coding Projects\assimp\build-mingw\bin\libassimp-6.dll" "%PROJ%bin\" >nul
 
     echo Copying Assets...
     xcopy /E /I /Y "%PROJ%textures" "%PROJ%bin\textures" >nul

@@ -11,6 +11,7 @@
 #include <iostream>
 
 extern std::string exeDir;
+std::string shaderFolder = "/shaders/";
 
 class Shader
 {
@@ -19,8 +20,8 @@ public:
      // constructor generates the shader on the fly
      Shader(const std::string &vertexPath, const std::string &fragmentPath)
      {
-          std::string fullVertexPath = exeDir + vertexPath;
-          std::string fullFragmentPath = exeDir + fragmentPath;
+          std::string fullVertexPath = exeDir + shaderFolder + vertexPath;
+          std::string fullFragmentPath = exeDir + shaderFolder + fragmentPath;
 
           // 1. retrieve the vertex/fragment source code from filePath
           std::string vertexCode;
