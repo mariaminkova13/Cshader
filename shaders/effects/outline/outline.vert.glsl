@@ -5,10 +5,26 @@ uniform mat4 model;
 uniform mat4 view;
 uniform mat4 projection;
 
+uniform vec2 resolution;
+uniform float jitter;
+
 uniform vec2 viewportSize;
 uniform float outlineWidthPixels;
 //todo outline objects (based on high enough contrast in depth buffer?)
 //todo outline inner edges based on high enough contrast in normals buffer
+
+vec4 snap_to_position(vec4 base_position)
+{
+	vec4 snapped_position = base_position;
+	snapped_position.xyz = base_position.xyz / base_position.w;
+	
+	vec2 snap_resolution = floor(vec2(resolution) * (1.0 - jitter));
+	snapped_position.x = floor(snap_resolution.x * snapped_position.x) / snap_resolution.x;
+	snapped_position.y = floor(snap_resolution.y * snapped_position.y) / snap_resolution.y;
+	
+	snapped_position.xyz *= base_position.w;
+	return snapped_position;
+}
 
 void main()
 {
@@ -31,5 +47,5 @@ void main()
     // never shrinks below a pixel at the low-res render target
     clipPos.xy += screenNormal * outlineWidthPixels * (2.0 / viewportSize) * clipPos.w;
 
-    gl_Position = clipPos;
+    gl_Position = snap_to_position(clipPos);
 }

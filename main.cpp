@@ -216,6 +216,8 @@ int main()
      lightingShader->setFloat("light.constant", 1.0f);
      lightingShader->setFloat("light.linear", 0.09f);
      lightingShader->setFloat("light.quadratic", 0.032f);
+     lightingShader->setFloat("jitter", jitter);
+     lightingShader->setVec2("resolution", SCR_WIDTH, SCR_HEIGHT);
 
      lightCubeShader.use();
      lightCubeShader.setVec3("lightColor", lightColor);
@@ -288,6 +290,9 @@ int main()
      ditherShader->setInt("colorCount", colorCount);
      ditherShader->setVec2("screenResolution", lowResWidth, lowResHeight);
      ditherShader->setFloat("ditherStrength", ditherStrength);
+     ditherShader->setInt("bayerFactor", bayerFactor);
+     ditherShader->setFloat("deditherStrength", deditherStrength);
+     ditherShader->setBool("purpDitherStyle", purpDitherStyle);
 
      bloomShader.use();
      bloomShader.setInt("screenTexture", 0);
@@ -351,6 +356,8 @@ int main()
      outlineShader->setVec3("fogColor", fogColor);
      outlineShader->setFloat("ambientBrightness", ambientBrightness);
      outlineShader->setFloat("fogDistance", fogDistance);
+     outlineShader->setFloat("jitter", jitter);
+     outlineShader->setVec2("resolution", SCR_WIDTH, SCR_HEIGHT);
 
      vignetteShader->use();
      vignetteShader->setFloat("vigExtent", vigExtent);
@@ -425,7 +432,7 @@ int main()
 
           // camera cube is excluded from the outline, so don't let it write to the stencil buffer
           glStencilMask(0x00);
-          lightCubeShader.use();
+          lightCubeShader.use(); //FIXME where lightcube :((
           lightCubeShader.setMat4("projection", projection);
           lightCubeShader.setMat4("view", view);
           model = glm::mat4(1.0f);

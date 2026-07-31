@@ -227,6 +227,12 @@ void framebuffer_size_callback(GLFWwindow *window, int width, int height)
 
      ditherShader->use();
      ditherShader->setVec2("screenResolution", lowResWidth, lowResHeight);
+
+     outlineShader->use();
+     outlineShader->setVec2("resolution", SCR_WIDTH, SCR_HEIGHT);
+
+     lightingShader->use();
+     lightingShader->setVec2("resolution", SCR_WIDTH, SCR_HEIGHT);
 }
 
 // process all input
@@ -373,8 +379,6 @@ void doSettingsWindow()
 
      if (ImGui::CollapsingHeader("Lighting"))
      {
-
-          ImGui::SeparatorText("Fog");
           if (ImGui::SliderFloat("fogDistance", &fogDistance, 10, 60))
           {
                lightingShader->use();
@@ -385,7 +389,7 @@ void doSettingsWindow()
      }
 
      if (ImGui::CollapsingHeader("Compression")){
-          if (ImGui::SliderFloat("pixelScale", &pixelScale, 2, 4))
+          if (ImGui::SliderFloat("pixelScale", &pixelScale, 2, 8))
           {
                lowResWidth = SCR_WIDTH / pixelScale;
                lowResHeight = SCR_HEIGHT / pixelScale;
@@ -430,15 +434,41 @@ void doSettingsWindow()
           glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, upscaleFilter);
      }
 
-     if (ImGui::SliderInt("colorCount", &colorCount, 16, 32)){
+     if (ImGui::SliderInt("colorCount", &colorCount, 8, 32)){
           ditherShader->use();
           ditherShader->setInt("colorCount", colorCount);
      }
 
-     if (ImGui::SliderFloat("ditherStrength", &ditherStrength, 0, 1))
+     if (ImGui::SliderFloat("ditherStrength", &ditherStrength, 0.1, 1))
      {
           ditherShader->use();
           ditherShader->setFloat("ditherStrength", ditherStrength);
+     }
+
+     if (ImGui::Checkbox("purpDitherStyle", &purpDitherStyle))
+     {
+          ditherShader->use();
+          ditherShader->setBool("purpDitherStyle", purpDitherStyle);
+     }
+
+     if (ImGui::SliderInt("bayerSize", &bayerFactor, 1, 4))
+     {
+          ditherShader->use();
+          ditherShader->setInt("bayerFactor", bayerFactor);
+     }
+
+     if(ImGui::SliderFloat("de-dithering", &deditherStrength, 0, 1)){
+          ditherShader->use();
+          ditherShader->setFloat("deditherStrength", deditherStrength);
+     }
+
+     if (ImGui::SliderFloat("jitter", &jitter, 0.5, 0.99))
+     {
+          lightingShader->use();
+          lightingShader->setFloat("jitter", jitter);
+
+          outlineShader->use();
+          outlineShader->setFloat("jitter", jitter);
      }
 }
 

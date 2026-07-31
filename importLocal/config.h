@@ -12,16 +12,21 @@ float ambientBrightness = 0.2;
 glm::vec3 fogColor(0.5f, 0.5f, 0.6f);
 float fogDistance = 20.0;
 float outlineWidthPixels = 1.5f;
-int colorCount = 25;
-float ditherStrength = 0.75;
+int colorCount = 16;
+float ditherStrength = 1.0;
+float deditherStrength = 0.5;
+float jitter = 0.75;
 
 const float sensitivity = 0.1f;
 
 float pixelScale = 3;
-bool sharpUpscaleEnabled = false;
+bool sharpUpscaleEnabled = true;
 
 float vigExtent = 0.2;
 float vigIntensity = 10.0;
+
+int bayerFactor = 4;
+bool purpDitherStyle = false;
 
 Shader *lightingShader = nullptr;
 
