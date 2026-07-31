@@ -32,6 +32,7 @@
 Shader *outlineShader = nullptr;
 Shader *ditherShader = nullptr;
 Shader *vignetteShader = nullptr;
+Shader *lightCubeShader = nullptr;
 
 ImFont *japaneseFont = nullptr;
 
@@ -233,6 +234,9 @@ void framebuffer_size_callback(GLFWwindow *window, int width, int height)
 
      lightingShader->use();
      lightingShader->setVec2("resolution", SCR_WIDTH, SCR_HEIGHT);
+
+     lightCubeShader->use();
+     lightCubeShader->setVec2("resolution", SCR_WIDTH, SCR_HEIGHT);
 }
 
 // process all input
@@ -488,6 +492,9 @@ void doSettingsWindow()
 
           outlineShader->use();
           outlineShader->setFloat("jitter", jitter);
+
+          lightCubeShader->use();
+          lightCubeShader->setFloat("jitter", jitter);
      }
 }
 

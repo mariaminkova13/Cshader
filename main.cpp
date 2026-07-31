@@ -75,7 +75,7 @@ int main()
      glEnable(GL_STENCIL_TEST);
 
      lightingShader = new Shader("vert.glsl", "frag.glsl");
-     Shader lightCubeShader("vert.glsl", "lightSource-frag.glsl");
+     lightCubeShader = new Shader("vert.glsl", "lightSource-frag.glsl");
      Shader bloomShader("effects/screen.vert.glsl", "effects/hdr/bloom.frag.glsl");
      Shader blurShader("effects/screen.vert.glsl", "effects/blur.frag.glsl");
      Shader bloomBlendShader("effects/screen.vert.glsl", "effects/hdr/bloomBlend.frag.glsl");
@@ -219,8 +219,10 @@ int main()
      lightingShader->setFloat("jitter", jitter);
      lightingShader->setVec2("resolution", SCR_WIDTH, SCR_HEIGHT);
 
-     lightCubeShader.use();
-     lightCubeShader.setVec3("lightColor", lightColor);
+     lightCubeShader->use();
+     lightCubeShader->setVec3("lightColor", lightColor);
+     lightCubeShader->setFloat("jitter", jitter);
+     lightCubeShader->setVec2("resolution", SCR_WIDTH, SCR_HEIGHT);
 
      // pixelation post-processing
 
@@ -432,13 +434,13 @@ int main()
 
           // camera cube is excluded from the outline, so don't let it write to the stencil buffer
           glStencilMask(0x00);
-          lightCubeShader.use(); //FIXME where lightcube :((
-          lightCubeShader.setMat4("projection", projection);
-          lightCubeShader.setMat4("view", view);
+          lightCubeShader->use();
+          lightCubeShader->setMat4("projection", projection);
+          lightCubeShader->setMat4("view", view);
           model = glm::mat4(1.0f);
           model = glm::translate(model, lightPos);
           model = glm::scale(model, glm::vec3(0.2f)); // a smaller cube
-          lightCubeShader.setMat4("model", model);
+          lightCubeShader->setMat4("model", model);
 
           glBindVertexArray(lightCubeVAO);
           glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0);
