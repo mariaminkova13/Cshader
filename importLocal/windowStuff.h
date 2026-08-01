@@ -30,11 +30,13 @@
 // constructed after GL context init (see main()); functions in this header
 // that reference lightingShader run after that point, e.g. via doImGui()
 Shader *outlineShader = nullptr;
+Shader *normalEdgeShader = nullptr;
 Shader *ditherShader = nullptr;
 Shader *vignetteShader = nullptr;
 Shader *lightCubeShader = nullptr;
 Shader *vhsShader1 = nullptr;
 Shader *vhsShader2 = nullptr;
+Shader *boxBlurShader = nullptr;
 
 ImFont *japaneseFont = nullptr;
 
@@ -227,7 +229,7 @@ void framebuffer_size_callback(GLFWwindow *window, int width, int height)
           glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, lowResWidth, lowResHeight, 0, GL_RGBA, GL_FLOAT, NULL);
      }
 
-     // vhs pass buffers are full-res, so they track SCR_WIDTH/SCR_HEIGHT rather than lowResWidth/lowResHeight
+     // vhs pass buffers are full-res
      glBindFramebuffer(GL_FRAMEBUFFER, vhsSceneFBO);
      glBindTexture(GL_TEXTURE_2D, hdrTexture);
      glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, SCR_WIDTH, SCR_HEIGHT, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
@@ -236,6 +238,9 @@ void framebuffer_size_callback(GLFWwindow *window, int width, int height)
      glBindTexture(GL_TEXTURE_2D, vhs1Texture);
      glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, SCR_WIDTH, SCR_HEIGHT, 0, GL_RGBA, GL_FLOAT, NULL);
 
+     glBindTexture(GL_TEXTURE_2D, normalTexture);
+     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB16F, lowResWidth, lowResHeight, 0, GL_RGB, GL_FLOAT, NULL);
+
      glBindFramebuffer(GL_FRAMEBUFFER, 0);
 
      ditherShader->use();
@@ -243,6 +248,9 @@ void framebuffer_size_callback(GLFWwindow *window, int width, int height)
 
      outlineShader->use();
      outlineShader->setVec2("resolution", lowResWidth, lowResHeight);
+
+     normalEdgeShader->use();
+     normalEdgeShader->setVec2("resolution", lowResWidth, lowResHeight);
 
      lightingShader->use();
      lightingShader->setVec2("resolution", SCR_WIDTH, SCR_HEIGHT);
@@ -485,18 +493,20 @@ void doSettingsWindow()
           ditherShader->setBool("purpDitherStyle", purpDitherStyle);
      }
 
+     ImGui::BeginDisabled(purpDitherStyle);
      if (ImGui::SliderInt("bayerSize", &bayerFactor, 1, 4))
      {
           ditherShader->use();
           ditherShader->setInt("bayerFactor", bayerFactor);
      }
+     ImGui::EndDisabled();
 
      if(ImGui::SliderFloat("de-dithering", &deditherStrength, 0, 1)){
           ditherShader->use();
           ditherShader->setFloat("deditherStrength", deditherStrength);
      }
 
-     if (ImGui::SliderFloat("jitter", &jitter, 0.5, 0.99))
+     if (ImGui::SliderFloat("jitter", &jitter, 0.25, 0.99))
      {
           lightingShader->use();
           lightingShader->setFloat("jitter", jitter);
@@ -518,6 +528,8 @@ if (ImGui::CollapsingHeader("Depth of Field"))
           lightingShader->setFloat("fogDistance", fogDistance);
           outlineShader->use();
           outlineShader->setFloat("fogDistance", fogDistance);
+          normalEdgeShader->use();
+          normalEdgeShader->setFloat("fogDistance", fogDistance);
      }
 
      if (ImGui::SliderFloat("maxFog", &maxFog, 0, 1))
@@ -526,10 +538,14 @@ if (ImGui::CollapsingHeader("Depth of Field"))
           lightingShader->setFloat("maxFog", maxFog);
           outlineShader->use();
           outlineShader->setFloat("maxFog", maxFog);
+          normalEdgeShader->use();
+          normalEdgeShader->setFloat("maxFog", maxFog);
      }
 
      ImGui::SeparatorText("VHS effect");
      ImGui::Checkbox("doVHS", &doVHS); //FIXME why still some on close objecets
+
+     ImGui::BeginDisabled(!doVHS);
      if (ImGui::SliderFloat("vhsMaxDistance", &vhsMaxDistance, 1, 40))
      {
           // fix overlapping ranges
@@ -547,6 +563,7 @@ if (ImGui::CollapsingHeader("Depth of Field"))
           vhsShader2->use();
           vhsShader2->setFloat("vhsMinDistance", vhsMinDistance);
      }
+     ImGui::EndDisabled();
 }
 
      if (ImGui::CollapsingHeader("Vignette")){
@@ -563,6 +580,11 @@ if (ImGui::CollapsingHeader("Depth of Field"))
      }
 
      ImGui::SliderInt("bloomBlurIterations", &bloomBlurIterations, 2, 100);
+
+     if (ImGui::SliderFloat("innerOutlineMultiplier", &innerOutlineMultiplier, 0, 0.25)){
+          normalEdgeShader->use();
+          normalEdgeShader->setFloat("innerOutlineMultiplier", innerOutlineMultiplier);
+     }
 
      // update rect
      ImVec2 settingsPos = ImGui::GetWindowPos();

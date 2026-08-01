@@ -2,6 +2,7 @@
 
 #version 460
 layout (location = 0) out vec4 FragColor;
+layout (location = 1) out vec4 NormalColor;
 in vec3 FragPos;
 in vec3 Normal;
 in vec3 vertexColor;
@@ -45,6 +46,13 @@ uniform Light light;
 void main()
 {
     FragColor = vec4(vertexColor, 1.0);
+
+    // flat, per-triangle normal from screen-space derivatives of world position --
+    // discontinuous exactly at face boundaries, unlike the smooth vertex normal
+    // below, so the normal-edge outline pass gets real edges to detect instead of
+    // the continuous gradient a rounded/smoothed normal would produce
+    vec3 faceNormal = normalize(cross(dFdx(FragPos), dFdy(FragPos)));
+    NormalColor = vec4(faceNormal, 1.0);
 
     //specular
     vec3 norm = normalize(Normal);

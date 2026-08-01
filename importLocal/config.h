@@ -12,10 +12,11 @@ float ambientBrightness = 0.2;
 glm::vec3 fogColor(0.5f, 0.5f, 0.6f);
 float fogDistance = 20.0;
 float outlineWidthPixels = 1.5f;
+float normalEdgeThreshold = 0.25f;
 int colorCount = 16;
 float ditherStrength = 1.0;
 float deditherStrength = 0.5;
-float jitter = 0.75;
+float jitter = 0.5;
 
 const float sensitivity = 0.1f;
 float maxFog = 0.75;
@@ -23,9 +24,12 @@ float maxFog = 0.75;
 float vhsMinDistance = 10.0;
 float vhsMaxDistance = 40.0;
 
+float innerOutlineMultiplier = 0.2;
+
 float pixelScale = 3;
 bool sharpUpscaleEnabled = true;
 bool doVHS = true;
+bool doSharpen = true;
 
 float vigExtent = 0.2;
 float vigIntensity = 10.0;

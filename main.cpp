@@ -19,6 +19,8 @@
 unsigned int SCR_WIDTH, SCR_HEIGHT, lowResWidth, lowResHeight;
 unsigned int pixelFBO, pixelColorTexture, pixelDepthTexture, ditherFBO, ditheredTexture;
 unsigned int pingpongFBO[2], pingpongBuffer[2], hdrFBO, colorBuffers[2], hdrTexture, vhs1Texture, vhs1FBO, vhsSceneFBO;
+unsigned int boxBlurFBO;
+unsigned int normalTexture;
 
 #include <camera.h>
 Camera camera(glm::vec3(0.0f, 0.0f, 3.0f));
@@ -76,12 +78,14 @@ int main()
 
      lightingShader = new Shader("vert.glsl", "frag.glsl");
      lightCubeShader = new Shader("vert.glsl", "lightSource-frag.glsl");
-     Shader bloomShader("effects/screen.vert.glsl", "effects/hdr/bloom.frag.glsl");
-     Shader blurShader("effects/screen.vert.glsl", "effects/blur.frag.glsl");
-     Shader bloomBlendShader("effects/screen.vert.glsl", "effects/hdr/bloomBlend.frag.glsl");
+     Shader bloomShader("effects/screen.vert.glsl", "effects/bloom/bloom.frag.glsl");
+     Shader gaussBlurShader("effects/screen.vert.glsl", "effects/bloom/blurGauss.frag.glsl");
+     Shader bloomBlendShader("effects/screen.vert.glsl", "effects/bloom/bloomBlend.frag.glsl");
+     // boxBlurShader = new Shader("effects/screen.vert.glsl", "effects/sharpen/blurBox.frag.glsl");
      vignetteShader = new Shader("effects/screen.vert.glsl", "effects/vig.frag.glsl");
      ditherShader = new Shader("effects/screen.vert.glsl", "effects/dither.frag.glsl");
      outlineShader = new Shader("effects/outline/outline.vert.glsl", "effects/outline/singleColor.frag.glsl");
+     normalEdgeShader = new Shader("effects/screen.vert.glsl", "effects/outline/normalEdge.frag.glsl");
      vhsShader1 = new Shader("effects/screen.vert.glsl", "effects/vhs/vhs1.frag.glsl");
      vhsShader2 = new Shader("effects/screen.vert.glsl", "effects/vhs/vhs2.frag.glsl");
 
@@ -227,8 +231,6 @@ int main()
      lightCubeShader->setFloat("jitter", jitter);
      lightCubeShader->setVec2("resolution", SCR_WIDTH, SCR_HEIGHT);
 
-     // pixelation post-processing
-
      float quadVertices[] = {
           // positions   // texCoords
           -1.0f, 1.0f, 0.0f, 1.0f,
@@ -262,15 +264,28 @@ int main()
      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, upscaleFilter);
      glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, pixelColorTexture, 0);
 
-     // depth+stencil as a texture
+     // depth +stencil as a texture
      glGenTextures(1, &pixelDepthTexture);
      glBindTexture(GL_TEXTURE_2D, pixelDepthTexture);
-     glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH24_STENCIL8, lowResWidth, lowResHeight, 0, GL_DEPTH_STENCIL, GL_UNSIGNED_INT_24_8, NULL);
+     glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH24_STENCIL8, lowResWidth, lowResHeight, 0, GL_DEPTH_STENCIL, GL_UNSIGNED_INT_24_8, NULL); //TODO store this before downscale to get more detailed depth??
      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
      glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_TEXTURE_2D, pixelDepthTexture, 0);
+
+     // world-space normals, rendered alongside the scene color for later effects (SSAO, normal-based outlines)
+     glGenTextures(1, &normalTexture);
+     glBindTexture(GL_TEXTURE_2D, normalTexture);
+     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB16F, lowResWidth, lowResHeight, 0, GL_RGB, GL_FLOAT, NULL);
+     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, normalTexture, 0);
+
+     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
+          std::cout << "ERROR: pixel framebuffer is not complete!" << std::endl;
 
      glBindFramebuffer(GL_FRAMEBUFFER, 0);
 
@@ -324,8 +339,8 @@ int main()
      bloomShader.use();
      bloomShader.setInt("screenTexture", 0);
 
-     blurShader.use();
-     blurShader.setInt("image", 0);
+     gaussBlurShader.use();
+     gaussBlurShader.setInt("image", 0);
 
      bloomBlendShader.use();
      bloomBlendShader.setInt("scene", 0);
@@ -384,6 +399,16 @@ int main()
      outlineShader->setFloat("jitter", jitter);
      outlineShader->setVec2("resolution", lowResWidth, lowResHeight);
 
+     normalEdgeShader->use();
+     normalEdgeShader->setInt("normalTexture", 0);
+     normalEdgeShader->setInt("depthTexture", 1);
+     normalEdgeShader->setVec2("resolution", lowResWidth, lowResHeight);
+     normalEdgeShader->setFloat("normalEdgeThreshold", normalEdgeThreshold);
+     normalEdgeShader->setFloat("fogDistance", fogDistance);
+     normalEdgeShader->setFloat("maxFog", maxFog);
+     normalEdgeShader->setVec2("nearFar", frustrumNear, frustrumFar);
+     normalEdgeShader->setFloat("innerOutlineMultiplier", innerOutlineMultiplier);
+
      vignetteShader->use();
      vignetteShader->setFloat("vigExtent", vigExtent);
      vignetteShader->setFloat("vigIntensity", vigIntensity);
@@ -414,6 +439,8 @@ int main()
           glClearColor(0.31f, 0.49f, 0.463f, 1.0f);
           //  glClearColor(0.0f, 0.0f, 0.0f, 1.0f); // bgcolor
           // TODO make the ambient light based on this
+          unsigned int pixelAttachmentsBoth[2] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
+          glDrawBuffers(2, pixelAttachmentsBoth);
           glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
 
           glActiveTexture(GL_TEXTURE0);
@@ -426,8 +453,6 @@ int main()
           glm::mat4 view = camera.GetViewMatrix();
           glm::mat4 model = glm::mat4(1.0f);
 
-          // use the low-res buffer's own aspect ratio, not SCR_WIDTH/SCR_HEIGHT
-          // lowResWidth/lowResHeight are each truncated independently when SCR_WIDTH/SCR_HEIGHT don't divide evenly by pixelScale
           glm::mat4 projection = glm::perspective(glm::radians(camera.Zoom), static_cast<float>(lowResWidth) / static_cast<float>(lowResHeight), frustrumNear, frustrumFar);
  
           int modelLoc = glGetUniformLocation(lightingShader->ID, "model");
@@ -470,7 +495,12 @@ int main()
 
           glDrawElements(GL_TRIANGLES, (GLsizei)sphereIndices.size(), GL_UNSIGNED_INT, 0);
 
-          // camera cube is excluded from the outline, so don't let it write to the stencil buffer
+          // only the lit scene geometry above writes to the normal buffer; the light
+          // cube and outline passes below aren't real surfaces, so drop back to a
+          // single color attachment for them
+          glDrawBuffers(1, pixelAttachmentsBoth);
+
+          // don't let lightcube write to the stencil buffer
           glStencilMask(0x00);
           lightCubeShader->use();
           lightCubeShader->setMat4("projection", projection);
@@ -511,9 +541,6 @@ int main()
           //      ssaoKernel.push_back(sample);
           // }
 
-          // depth test stays on: the outline only shifts x/y in screen space (see
-          // outline-vert.glsl), so its depth still matches the surface it came from,
-          // which lets nearer objects like the light cube correctly occlude it
           outlineShader->use();
           outlineShader->setMat4("view", view);
           outlineShader->setMat4("projection", projection);
@@ -539,8 +566,22 @@ int main()
           // from controlling this pass's cost
           glDisable(GL_DEPTH_TEST);
 
-          // color compression: quantize pixelColorTexture into its own buffer so the
-          // bloom pass below reads the compressed colors instead of clobbering them
+          // inner-edge outline: draw a line wherever adjacent normals bend sharply
+          // (e.g. a box's face-to-face edges), which the stencil pass above can't
+          // catch since it only pushes the object's outer silhouette outward.
+          // still targets pixelFBO, so this lands in pixelColorTexture before the
+          // dither pass below reads it out
+          unsigned int pixelAttachmentColorOnly[1] = {GL_COLOR_ATTACHMENT0};
+          glDrawBuffers(1, pixelAttachmentColorOnly);
+          glEnable(GL_BLEND);
+          glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+          normalEdgeShader->use();
+          glActiveTexture(GL_TEXTURE0);
+          glBindTexture(GL_TEXTURE_2D, normalTexture);
+          glActiveTexture(GL_TEXTURE1);
+          glBindTexture(GL_TEXTURE_2D, pixelDepthTexture);
+          RenderQuad();
+          glDisable(GL_BLEND);
 
           ditherShader->use();
           glActiveTexture(GL_TEXTURE0);
@@ -560,11 +601,11 @@ int main()
 
           // blur the bright-pass buffer back and forth across the ping-pong buffers
           bool horizontal = true, first_iteration = true;
-          blurShader.use();
+          gaussBlurShader.use();
           for (unsigned int i = 0; i < bloomBlurIterations; i++)
           {
                glBindFramebuffer(GL_FRAMEBUFFER, pingpongFBO[horizontal]);
-               blurShader.setInt("horizontal", horizontal);
+               gaussBlurShader.setInt("horizontal", horizontal);
                glBindTexture(
                    GL_TEXTURE_2D, first_iteration ? colorBuffers[1] : pingpongBuffer[!horizontal]);
                RenderQuad();
@@ -601,6 +642,15 @@ int main()
           glBindTexture(GL_TEXTURE_2D, pingpongBuffer[!horizontal]);
           RenderQuad();
 
+          // boxBlurShader->use();
+          // glActiveTexture(GL_TEXTURE0);
+          // glBindFramebuffer(GL_FRAMEBUFFER, hdrFBO);
+          // glViewport(0, 0, SCR_WIDTH, SCR_HEIGHT);
+          // glClear(GL_COLOR_BUFFER_BIT);
+          // glBindTexture(GL_TEXTURE_2D, hdrTexture);
+
+          // getDetailShader->use();
+
           if (doVHS)
           {
                vhsShader1->use();
@@ -623,10 +673,6 @@ int main()
           }
           else
           {
-               // vhs off: copy the composited scene straight to the screen. Without this,
-               // the default framebuffer never gets this frame's image (it's stuck in
-               // vhsSceneFBO) and vignette below ends up drawing onto vhsSceneFBO instead
-               // of the screen -- that's what caused the flicker when toggling doVHS off.
                glBindFramebuffer(GL_READ_FRAMEBUFFER, vhsSceneFBO);
                glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
                glBlitFramebuffer(0, 0, SCR_WIDTH, SCR_HEIGHT, 0, 0, SCR_WIDTH, SCR_HEIGHT, GL_COLOR_BUFFER_BIT, GL_NEAREST);
@@ -674,6 +720,7 @@ int main()
      glDeleteFramebuffers(1, &pixelFBO);
      glDeleteTextures(1, &pixelColorTexture);
      glDeleteTextures(1, &pixelDepthTexture);
+     glDeleteTextures(1, &normalTexture);
 
      glDeleteFramebuffers(1, &ditherFBO);
      glDeleteTextures(1, &ditheredTexture);

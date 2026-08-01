@@ -15,7 +15,7 @@ void main()
     hdrColor += bloomColor; // additive blending
     // tone mapping
     vec3 result = vec3(1.0) - exp(-hdrColor * uExposure);
-    // also gamma correct while we're at it       
+    // also gamma correct  
     result = pow(result, vec3(1.0 / gamma));
     FragColor = vec4(result, 1.0);
 }  

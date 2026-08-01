@@ -32,6 +32,9 @@ Uses [GLFW](https://www.glfw.org/docs/latest/), [GLAD](https://glad.dav1d.de/), 
 - [Purp’s N64 Soft/Blurry Post Process Effect](https://godotshaders.com/shader/n64-post-process-effect/)
 - [Jitter](https://godotshaders.com/shader/ps1-psx-model/)
 - [Vignette](https://www.shadertoy.com/view/lsKSWR)
+- [VHS effect](https://www.shadertoy.com/view/tsfXWj)
+- [Sharpen Tutorial](https://ai.stanford.edu/~syyeung/cvweb/tutorial1.html)
+- [Optimize Gaussian Blur Tutorial](https://www.rastergrid.com/blog/2010/09/efficient-Gaussian-blur-with-linear-sampling/)
 
 ## Music
 - [echoes fade](https://open.spotify.com/track/67zd3NQPhiaRjNe37sQ7pE?si=dfc2ca21b4d348d7)
@@ -42,5 +45,5 @@ Uses [GLFW](https://www.glfw.org/docs/latest/), [GLAD](https://glad.dav1d.de/), 
 - [prince of darkness](https://open.spotify.com/track/2brHkYaLG6u7oGv1WqN1kE?si=977a21f56fbb4e02)
 - [Save Room](https://open.spotify.com/track/1r62f1rmJhzr7zlTME0tGl?si=445af920edad4a0f)
 - [snowfall](https://open.spotify.com/track/4xF4ZBGPZKxECeDFrqSAG4?si=0429df81fb494cfb)
-- [Subete no mono no owari wa sugu ni yattekuru.7](https://open.spotify.com/track/0ie0mc9wnu2SKvRFcoP4HZ?si=e69c340331a94e49);
+- [Subete no mono no owari wa sugu ni yattekuru.7](https://open.spotify.com/track/0ie0mc9wnu2SKvRFcoP4HZ?si=e69c340331a94e49)
 - [二人分のスペースはありません。](https://open.spotify.com/track/0kOlN5L9Gdqdut0SgwMNq9?si=585c67428d0b4047)
