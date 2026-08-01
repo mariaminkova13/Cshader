@@ -529,16 +529,19 @@ if (ImGui::CollapsingHeader("Depth of Field"))
      }
 
      ImGui::SeparatorText("VHS effect");
-     ImGui::Checkbox("doVHS", &doVHS);
-     if (ImGui::SliderFloat("vhsMaxDistance", &vhsMaxDistance, 5, 100))
+     ImGui::Checkbox("doVHS", &doVHS); //FIXME why still some on close objecets
+     if (ImGui::SliderFloat("vhsMaxDistance", &vhsMaxDistance, 1, 40))
      {
+          // fix overlapping ranges
+          vhsMaxDistance = std::max(vhsMaxDistance, vhsMinDistance + 0.1f);
           vhsShader1->use();
           vhsShader1->setFloat("vhsMaxDistance", vhsMaxDistance);
           vhsShader2->use();
           vhsShader2->setFloat("vhsMaxDistance", vhsMaxDistance);
      }
-     if (ImGui::SliderFloat("vhsMinDistance", &vhsMinDistance, 10, 80))
+     if (ImGui::SliderFloat("vhsMinDistance", &vhsMinDistance, 0, 40))
      {
+          vhsMinDistance = std::min(vhsMinDistance, vhsMaxDistance - 0.1f);
           vhsShader1->use();
           vhsShader1->setFloat("vhsMinDistance", vhsMinDistance);
           vhsShader2->use();

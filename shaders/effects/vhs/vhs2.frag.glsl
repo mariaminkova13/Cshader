@@ -89,7 +89,7 @@ vec4 textureBicubic(sampler2D sampler, vec2 texCoords)
 
 void main(){
     float sceneDepth = LinearizeDepth(texture(depthTexture, TexCoords).r);
-    float depthFactor = clamp((sceneDepth - vhsMinDistance) / (vhsMaxDistance - vhsMinDistance), 0.0, 1.0);
+    float depthFactor = clamp((sceneDepth - vhsMinDistance) / max(vhsMaxDistance - vhsMinDistance, 0.001), 0.0, 1.0);
     offsetMultiplier = clamp(pow(depthFactor, 2.0), 0, 1);
    float luminance = textureBicubic(image, TexCoords).x;
    vec2 chroma = textureBicubic(image, TexCoords).yz;

@@ -266,8 +266,8 @@ int main()
      glGenTextures(1, &pixelDepthTexture);
      glBindTexture(GL_TEXTURE_2D, pixelDepthTexture);
      glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH24_STENCIL8, lowResWidth, lowResHeight, 0, GL_DEPTH_STENCIL, GL_UNSIGNED_INT_24_8, NULL);
-     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
      glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_TEXTURE_2D, pixelDepthTexture, 0);
@@ -373,9 +373,6 @@ int main()
                std::cout << "ERROR: pingpong framebuffer is not complete!" << std::endl;
      }
      glBindFramebuffer(GL_FRAMEBUFFER, 0);
-
-     // renders and presents one frame; kept separate from the loop below so WM_SIZE can
-     // call it directly while Windows' modal resize loop has the main loop frozen
 
      outlineShader->use();
      outlineShader->setFloat("outlineWidthPixels", outlineWidthPixels);

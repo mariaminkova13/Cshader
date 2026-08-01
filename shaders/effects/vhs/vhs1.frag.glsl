@@ -136,7 +136,7 @@ void main()
     // depthFactor is 0 up to vhsMinDistance, ramps between
     // vhsMinDistance and vhsMaxDistance, and is 1 past vhsMaxDistance
     float sceneDepth = LinearizeDepth(texture(depthTexture, TexCoords).r);
-    float depthFactor = clamp((sceneDepth - vhsMinDistance) / (vhsMaxDistance - vhsMinDistance), 0.0, 1.0);
+    float depthFactor = clamp((sceneDepth - vhsMinDistance) / max(vhsMaxDistance - vhsMinDistance, 0.001), 0.0, 1.0);
 
     vec2 resLuminance = mix(vec2(screenResolution), min(maxResLuminance, vec2(screenResolution)), depthFactor);
     vec2 resChroma = mix(vec2(screenResolution), min(maxResChroma, vec2(screenResolution)), depthFactor);
