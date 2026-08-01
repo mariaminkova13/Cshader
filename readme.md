@@ -1,6 +1,7 @@
 # About
 
-Demo of a GLSL/C++ shader. Uses [GLFW](https://www.glfw.org/docs/latest/), [GLAD](https://glad.dav1d.de/), and [Assimp](https://assimp.org/).
+Demo of a GLSL/C++ shader. 
+Uses [GLFW](https://www.glfw.org/docs/latest/), [GLAD](https://glad.dav1d.de/), [Assimp](https://assimp.org/), and [IMgui](https://imgui.org/).
 
 ## Controls
 - Mouse to look around
