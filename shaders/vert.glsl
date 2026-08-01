@@ -16,14 +16,14 @@ uniform float jitter;
 
 struct Light {
     vec3 position; 
-    vec3 color; 
-	
+    vec3 color;
     float constant;
     float linear;
     float quadratic;
 }; 
 
 struct Material {
+    float specularStrength;
     vec4 specularColor;
     float shininess;
     vec3 objectColor;

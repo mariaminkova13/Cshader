@@ -24,17 +24,15 @@ float LinearizeDepth(float depth)
 }
 
 struct Material {
+    float specularStrength;
     vec4 specularColor;
     float shininess;
     vec3 objectColor;
 }; 
 
-float specularStrength = 0.2;
-
 struct Light {
     vec3 position; 
-    vec3 color; 
-	
+    vec3 color;
     float constant;
     float linear;
     float quadratic;
@@ -53,7 +51,7 @@ void main()
     vec3 viewDir = normalize(viewPos - FragPos);
     vec3 reflectDir = reflect(-lightDir, norm);
     float spec = pow(max(dot(viewDir, reflectDir), 0.0), waxyThing.shininess);
-    vec3 specular = specularStrength * spec * mix(light.color, waxyThing.specularColor.rgb, waxyThing.specularColor.a);
+    vec3 specular = waxyThing.specularStrength * spec * mix(light.color, waxyThing.specularColor.rgb, waxyThing.specularColor.a);
 
     float distance = length(light.position - FragPos);
     float attenuation = 1.0 / (light.constant + light.linear * distance + light.quadratic * (distance * distance));
