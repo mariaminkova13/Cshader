@@ -18,9 +18,14 @@ float deditherStrength = 0.5;
 float jitter = 0.75;
 
 const float sensitivity = 0.1f;
+float maxFog = 0.75;
+
+float vhsMinDistance = 50.0;
+float vhsMaxDistance = 80.0;
 
 float pixelScale = 3;
 bool sharpUpscaleEnabled = true;
+bool doVHS = true;
 
 float vigExtent = 0.2;
 float vigIntensity = 10.0;

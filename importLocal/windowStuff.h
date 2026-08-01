@@ -33,6 +33,8 @@ Shader *outlineShader = nullptr;
 Shader *ditherShader = nullptr;
 Shader *vignetteShader = nullptr;
 Shader *lightCubeShader = nullptr;
+Shader *vhsShader1 = nullptr;
+Shader *vhsShader2 = nullptr;
 
 ImFont *japaneseFont = nullptr;
 
@@ -205,11 +207,11 @@ void framebuffer_size_callback(GLFWwindow *window, int width, int height)
      glBindFramebuffer(GL_FRAMEBUFFER, pixelFBO);
      glBindTexture(GL_TEXTURE_2D, pixelColorTexture);
      glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, lowResWidth, lowResHeight, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
-     glBindRenderbuffer(GL_RENDERBUFFER, pixelRBO);
-     glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, lowResWidth, lowResHeight);
+     glBindTexture(GL_TEXTURE_2D, pixelDepthTexture);
+     glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH24_STENCIL8, lowResWidth, lowResHeight, 0, GL_DEPTH_STENCIL, GL_UNSIGNED_INT_24_8, NULL);
 
-     glBindFramebuffer(GL_FRAMEBUFFER, colorCompressionFBO);
-     glBindTexture(GL_TEXTURE_2D, compressedColorTexture);
+     glBindFramebuffer(GL_FRAMEBUFFER, ditherFBO);
+     glBindTexture(GL_TEXTURE_2D, ditheredTexture);
      glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, lowResWidth, lowResHeight, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
 
      glBindFramebuffer(GL_FRAMEBUFFER, hdrFBO);
@@ -224,19 +226,34 @@ void framebuffer_size_callback(GLFWwindow *window, int width, int height)
           glBindTexture(GL_TEXTURE_2D, pingpongBuffer[i]);
           glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, lowResWidth, lowResHeight, 0, GL_RGBA, GL_FLOAT, NULL);
      }
+
+     // vhs pass buffers are full-res, so they track SCR_WIDTH/SCR_HEIGHT rather than lowResWidth/lowResHeight
+     glBindFramebuffer(GL_FRAMEBUFFER, vhsSceneFBO);
+     glBindTexture(GL_TEXTURE_2D, hdrTexture);
+     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, SCR_WIDTH, SCR_HEIGHT, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
+
+     glBindFramebuffer(GL_FRAMEBUFFER, vhs1FBO);
+     glBindTexture(GL_TEXTURE_2D, vhs1Texture);
+     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, SCR_WIDTH, SCR_HEIGHT, 0, GL_RGBA, GL_FLOAT, NULL);
+
      glBindFramebuffer(GL_FRAMEBUFFER, 0);
 
      ditherShader->use();
      ditherShader->setVec2("screenResolution", lowResWidth, lowResHeight);
 
      outlineShader->use();
-     outlineShader->setVec2("resolution", SCR_WIDTH, SCR_HEIGHT);
+     outlineShader->setVec2("resolution", lowResWidth, lowResHeight);
 
      lightingShader->use();
      lightingShader->setVec2("resolution", SCR_WIDTH, SCR_HEIGHT);
 
      lightCubeShader->use();
      lightCubeShader->setVec2("resolution", SCR_WIDTH, SCR_HEIGHT);
+
+     vhsShader1->use();
+     vhsShader1->setVec2("screenResolution", SCR_WIDTH, SCR_HEIGHT);
+     vhsShader2->use();
+     vhsShader2->setVec2("screenResolution", SCR_WIDTH, SCR_HEIGHT);
 }
 
 // process all input
@@ -364,6 +381,7 @@ int initGlfw()
           std::cout << "Failed to initialize GLAD" << std::endl;
           return -1;
      }
+
      return 0;
 }
 
@@ -402,13 +420,6 @@ void doSettingsWindow()
 
      if (ImGui::CollapsingHeader("Lighting"))
      {
-          if (ImGui::SliderFloat("fogDistance", &fogDistance, 10, 60))
-          {
-               lightingShader->use();
-               lightingShader->setFloat("fogDistance", fogDistance);
-               outlineShader->use();
-               outlineShader->setFloat("fogDistance", fogDistance);
-          }
      }
 
      if (ImGui::CollapsingHeader("Compression")){
@@ -419,11 +430,11 @@ void doSettingsWindow()
                glBindFramebuffer(GL_FRAMEBUFFER, pixelFBO);
                glBindTexture(GL_TEXTURE_2D, pixelColorTexture);
                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, lowResWidth, lowResHeight, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
-               glBindRenderbuffer(GL_RENDERBUFFER, pixelRBO);
-               glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, lowResWidth, lowResHeight);
+               glBindTexture(GL_TEXTURE_2D, pixelDepthTexture);
+               glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH24_STENCIL8, lowResWidth, lowResHeight, 0, GL_DEPTH_STENCIL, GL_UNSIGNED_INT_24_8, NULL);
 
-               glBindFramebuffer(GL_FRAMEBUFFER, colorCompressionFBO);
-               glBindTexture(GL_TEXTURE_2D, compressedColorTexture);
+               glBindFramebuffer(GL_FRAMEBUFFER, ditherFBO);
+               glBindTexture(GL_TEXTURE_2D, ditheredTexture);
                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, lowResWidth, lowResHeight, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
 
                glBindFramebuffer(GL_FRAMEBUFFER, hdrFBO);
@@ -495,6 +506,43 @@ void doSettingsWindow()
 
           lightCubeShader->use();
           lightCubeShader->setFloat("jitter", jitter);
+     }
+}
+
+if (ImGui::CollapsingHeader("Depth of Field"))
+{
+     ImGui::SeparatorText("Fog");
+     if (ImGui::SliderFloat("fogDistance", &fogDistance, 10, 60))
+     {
+          lightingShader->use();
+          lightingShader->setFloat("fogDistance", fogDistance);
+          outlineShader->use();
+          outlineShader->setFloat("fogDistance", fogDistance);
+     }
+
+     if (ImGui::SliderFloat("maxFog", &maxFog, 0, 1))
+     {
+          lightingShader->use();
+          lightingShader->setFloat("maxFog", maxFog);
+          outlineShader->use();
+          outlineShader->setFloat("maxFog", maxFog);
+     }
+
+     ImGui::SeparatorText("VHS effect");
+     ImGui::Checkbox("doVHS", &doVHS);
+     if (ImGui::SliderFloat("vhsMaxDistance", &vhsMaxDistance, 5, 100))
+     {
+          vhsShader1->use();
+          vhsShader1->setFloat("vhsMaxDistance", vhsMaxDistance);
+          vhsShader2->use();
+          vhsShader2->setFloat("vhsMaxDistance", vhsMaxDistance);
+     }
+     if (ImGui::SliderFloat("vhsMinDistance", &vhsMinDistance, 10, 80))
+     {
+          vhsShader1->use();
+          vhsShader1->setFloat("vhsMinDistance", vhsMinDistance);
+          vhsShader2->use();
+          vhsShader2->setFloat("vhsMinDistance", vhsMinDistance);
      }
 }
 

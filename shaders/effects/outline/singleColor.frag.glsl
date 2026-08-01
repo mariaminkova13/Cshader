@@ -6,6 +6,7 @@ uniform float ambientBrightness;
 uniform vec2 nearFar;
 float near = nearFar.x;
 float far = nearFar.y;
+uniform float maxFog;
 
 uniform float fogDistance;
 vec3 fogColorAdjusted = fogColor * min(ambientBrightness * 3.0, 0.8);
@@ -21,6 +22,6 @@ void main()
     FragColor = vec4(0.05, 0.05, 0.05, 0.5);
 
      //fog
-    float fogFactor = clamp(LinearizeDepth(gl_FragCoord.z) / fogDistance, 0.0, 1.0);
+    float fogFactor = clamp(LinearizeDepth(gl_FragCoord.z) / fogDistance, 0.0, maxFog);
     FragColor.rgb = mix(FragColor.rgb, fogColorAdjusted, fogFactor);
 }
