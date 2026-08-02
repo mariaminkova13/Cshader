@@ -274,7 +274,7 @@ int main()
      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
      glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_TEXTURE_2D, pixelDepthTexture, 0);
 
-     // world-space normals, rendered alongside the scene color for later effects (SSAO, normal-based outlines)
+     // world-space normals
      glGenTextures(1, &normalTexture);
      glBindTexture(GL_TEXTURE_2D, normalTexture);
      glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB16F, lowResWidth, lowResHeight, 0, GL_RGB, GL_FLOAT, NULL);
@@ -560,17 +560,8 @@ int main()
           glStencilMask(0xFF);
           glStencilFunc(GL_ALWAYS, 1, 0xFF);
 
-          // buffer while extracting the bright areas into colorBuffers[1] for bloom
-          // stays at low-res: blurring at full screen resolution would waste most of
-          // its cost upscaling detail bloom doesn't need, and it'd stop pixelScale
-          // from controlling this pass's cost
           glDisable(GL_DEPTH_TEST);
 
-          // inner-edge outline: draw a line wherever adjacent normals bend sharply
-          // (e.g. a box's face-to-face edges), which the stencil pass above can't
-          // catch since it only pushes the object's outer silhouette outward.
-          // still targets pixelFBO, so this lands in pixelColorTexture before the
-          // dither pass below reads it out
           unsigned int pixelAttachmentColorOnly[1] = {GL_COLOR_ATTACHMENT0};
           glDrawBuffers(1, pixelAttachmentColorOnly);
           glEnable(GL_BLEND);

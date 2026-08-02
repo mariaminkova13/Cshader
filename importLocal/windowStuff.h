@@ -457,10 +457,17 @@ void doSettingsWindow()
                     glBindTexture(GL_TEXTURE_2D, pingpongBuffer[i]);
                     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, lowResWidth, lowResHeight, 0, GL_RGBA, GL_FLOAT, NULL);
                }
+
+               glBindTexture(GL_TEXTURE_2D, normalTexture);
+               glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB16F, lowResWidth, lowResHeight, 0, GL_RGB, GL_FLOAT, NULL);
+               
                glBindFramebuffer(GL_FRAMEBUFFER, 0);
 
                ditherShader->use();
                ditherShader->setVec2("screenResolution", lowResWidth, lowResHeight);
+
+               normalEdgeShader->use();
+               normalEdgeShader->setVec2("resolution", lowResWidth, lowResHeight);
           }
 
      if (ImGui::Checkbox("Sharp Upscale", &sharpUpscaleEnabled)){
@@ -506,7 +513,7 @@ void doSettingsWindow()
           ditherShader->setFloat("deditherStrength", deditherStrength);
      }
 
-     if (ImGui::SliderFloat("jitter", &jitter, 0.25, 0.99))
+     if (ImGui::SliderFloat("jitter", &jitter, 0, 0.99))
      {
           lightingShader->use();
           lightingShader->setFloat("jitter", jitter);
