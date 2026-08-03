@@ -18,6 +18,7 @@
 
 unsigned int SCR_WIDTH, SCR_HEIGHT, lowResWidth, lowResHeight;
 unsigned int pixelFBO, pixelColorTexture, pixelDepthTexture, ditherFBO, ditheredTexture;
+unsigned int paniniFBO, paniniColorTexture, paniniDepthTexture;
 unsigned int pingpongFBO[2], pingpongBuffer[2], hdrFBO, colorBuffers[2], hdrTexture, vhs1Texture, vhs1FBO, vhsSceneFBO;
 unsigned int boxBlurFBO;
 unsigned int normalTexture;
@@ -88,6 +89,7 @@ int main()
      normalEdgeShader = new Shader("effects/screen.vert.glsl", "effects/outline/normalEdge.frag.glsl");
      vhsShader1 = new Shader("effects/screen.vert.glsl", "effects/vhs/vhs1.frag.glsl");
      vhsShader2 = new Shader("effects/screen.vert.glsl", "effects/vhs/vhs2.frag.glsl");
+     paniniShader = new Shader("effects/screen.vert.glsl", "panini.frag.glsl");
 
      glm::vec3 cubePositions[] = {
          glm::vec3(0.0f, 0.0f, -2.0f),
@@ -256,18 +258,19 @@ int main()
      glGenFramebuffers(1, &pixelFBO);
      glBindFramebuffer(GL_FRAMEBUFFER, pixelFBO);
 
+     // full resolution: panini needs to warp the scene before it gets pixelated
      glGenTextures(1, &pixelColorTexture);
      glBindTexture(GL_TEXTURE_2D, pixelColorTexture);
-     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, lowResWidth, lowResHeight, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
+     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, SCR_WIDTH, SCR_HEIGHT, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
      GLint upscaleFilter = sharpUpscaleEnabled ? GL_NEAREST : GL_LINEAR;
-     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, upscaleFilter);
-     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, upscaleFilter);
+     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
      glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, pixelColorTexture, 0);
 
      // depth +stencil as a texture
      glGenTextures(1, &pixelDepthTexture);
      glBindTexture(GL_TEXTURE_2D, pixelDepthTexture);
-     glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH24_STENCIL8, lowResWidth, lowResHeight, 0, GL_DEPTH_STENCIL, GL_UNSIGNED_INT_24_8, NULL); //TODO store this before downscale to get more detailed depth??
+     glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH24_STENCIL8, SCR_WIDTH, SCR_HEIGHT, 0, GL_DEPTH_STENCIL, GL_UNSIGNED_INT_24_8, NULL);
      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
@@ -277,7 +280,7 @@ int main()
      // world-space normals
      glGenTextures(1, &normalTexture);
      glBindTexture(GL_TEXTURE_2D, normalTexture);
-     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB16F, lowResWidth, lowResHeight, 0, GL_RGB, GL_FLOAT, NULL);
+     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB16F, SCR_WIDTH, SCR_HEIGHT, 0, GL_RGB, GL_FLOAT, NULL);
      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
@@ -286,6 +289,37 @@ int main()
 
      if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
           std::cout << "ERROR: pixel framebuffer is not complete!" << std::endl;
+
+     glBindFramebuffer(GL_FRAMEBUFFER, 0);
+
+     // panini warps the full-res scene above and downsamples it into this low-res
+     // buffer in one pass (its anisotropic sampling doubles as the pixelation downscale)
+     glGenFramebuffers(1, &paniniFBO);
+     glBindFramebuffer(GL_FRAMEBUFFER, paniniFBO);
+
+     glGenTextures(1, &paniniColorTexture);
+     glBindTexture(GL_TEXTURE_2D, paniniColorTexture);
+     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, lowResWidth, lowResHeight, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
+     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, upscaleFilter);
+     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, upscaleFilter);
+     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, paniniColorTexture, 0);
+
+     // depth needs to go through the same warp as color, or VHS's depth-based blend
+     // ends up sampling depth and color from different points on screen
+     glGenTextures(1, &paniniDepthTexture);
+     glBindTexture(GL_TEXTURE_2D, paniniDepthTexture);
+     glTexImage2D(GL_TEXTURE_2D, 0, GL_R32F, lowResWidth, lowResHeight, 0, GL_RED, GL_FLOAT, NULL);
+     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, paniniDepthTexture, 0);
+
+     unsigned int paniniAttachments[2] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
+     glDrawBuffers(2, paniniAttachments);
+
+     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
+          std::cout << "ERROR: panini framebuffer is not complete!" << std::endl;
 
      glBindFramebuffer(GL_FRAMEBUFFER, 0);
 
@@ -390,7 +424,8 @@ int main()
      glBindFramebuffer(GL_FRAMEBUFFER, 0);
 
      outlineShader->use();
-     outlineShader->setFloat("outlineWidthPixels", outlineWidthPixels);
+     outlineShader->setFloat("outlineWidthPixels", outlineWidthPixels * pixelScale);
+     outlineShader->setVec2("viewportSize", glm::vec2((float)SCR_WIDTH, (float)SCR_HEIGHT));
      outlineShader->setVec2("nearFar", frustrumNear, frustrumFar);
      outlineShader->setVec3("fogColor", fogColor);
      outlineShader->setFloat("ambientBrightness", ambientBrightness);
@@ -402,12 +437,19 @@ int main()
      normalEdgeShader->use();
      normalEdgeShader->setInt("normalTexture", 0);
      normalEdgeShader->setInt("depthTexture", 1);
-     normalEdgeShader->setVec2("resolution", lowResWidth, lowResHeight);
+     normalEdgeShader->setVec2("resolution", SCR_WIDTH, SCR_HEIGHT);
      normalEdgeShader->setFloat("normalEdgeThreshold", normalEdgeThreshold);
      normalEdgeShader->setFloat("fogDistance", fogDistance);
      normalEdgeShader->setFloat("maxFog", maxFog);
      normalEdgeShader->setVec2("nearFar", frustrumNear, frustrumFar);
      normalEdgeShader->setFloat("innerOutlineMultiplier", innerOutlineMultiplier);
+
+     paniniShader->use();
+     paniniShader->setInt("screen_tex", 0);
+     paniniShader->setInt("depth_tex", 1);
+     paniniShader->setFloat("fov_deg", fov);
+     paniniShader->setFloat("strength", paniniStrength);
+     paniniShader->setFloat("fill", paniniFill);
 
      vignetteShader->use();
      vignetteShader->setFloat("vigExtent", vigExtent);
@@ -431,9 +473,10 @@ int main()
 
      g_renderFrame = [&]()
      {
-          // render the scene into the low-res framebuffer
+          // render the scene at full resolution so panini can warp it before
+          // it gets pixelated down to lowResWidth/lowResHeight
           glBindFramebuffer(GL_FRAMEBUFFER, pixelFBO);
-          glViewport(0, 0, lowResWidth, lowResHeight);
+          glViewport(0, 0, SCR_WIDTH, SCR_HEIGHT);
           glEnable(GL_DEPTH_TEST);
           glClearColor(0.286f, 0.369f, 0.361f, 1.0f); // bgcolor
           glClearColor(0.31f, 0.49f, 0.463f, 1.0f);
@@ -453,7 +496,7 @@ int main()
           glm::mat4 view = camera.GetViewMatrix();
           glm::mat4 model = glm::mat4(1.0f);
 
-          glm::mat4 projection = glm::perspective(glm::radians(camera.Zoom), static_cast<float>(lowResWidth) / static_cast<float>(lowResHeight), frustrumNear, frustrumFar);
+          glm::mat4 projection = glm::perspective(glm::radians(camera.Zoom), static_cast<float>(SCR_WIDTH) / static_cast<float>(SCR_HEIGHT), frustrumNear, frustrumFar);
  
           int modelLoc = glGetUniformLocation(lightingShader->ID, "model");
           glUniformMatrix4fv(modelLoc, 1, GL_FALSE, glm::value_ptr(model));
@@ -464,7 +507,7 @@ int main()
 
           lightingShader->setVec3("viewPos", camera.Position);
 
-          // write 1 into the stencil buffer wherever the outlined objects (cubes + sphere) are drawn
+          // write 1 into the stencil buffer wherever the objects are drawn
           glStencilFunc(GL_ALWAYS, 1, 0xFF);
           glStencilMask(0xFF);
 
@@ -495,9 +538,7 @@ int main()
 
           glDrawElements(GL_TRIANGLES, (GLsizei)sphereIndices.size(), GL_UNSIGNED_INT, 0);
 
-          // only the lit scene geometry above writes to the normal buffer; the light
-          // cube and outline passes below aren't real surfaces, so drop back to a
-          // single color attachment for them
+          //single color attachment for outline normals and depth
           glDrawBuffers(1, pixelAttachmentsBoth);
 
           // don't let lightcube write to the stencil buffer
@@ -513,9 +554,7 @@ int main()
           glBindVertexArray(lightCubeVAO);
           glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0);
 
-          // stencil outline: redraw the cubes + sphere in a solid color, pushed outward in
-          // screen space by outline-vert.glsl, but only where the stencil buffer does NOT
-          // already hold this frame's silhouette
+          // only where does not already hold this frame's silhouette
           glStencilFunc(GL_NOTEQUAL, 1, 0xFF);
           glStencilMask(0x00);
 
@@ -544,7 +583,6 @@ int main()
           outlineShader->use();
           outlineShader->setMat4("view", view);
           outlineShader->setMat4("projection", projection);
-          outlineShader->setVec2("viewportSize", glm::vec2((float)lowResWidth, (float)lowResHeight));
 
           glBindVertexArray(cubeVAO);
           for (unsigned int i = 0; i < 10; i++)
@@ -574,12 +612,23 @@ int main()
           RenderQuad();
           glDisable(GL_BLEND);
 
+          // warp everything
+          paniniShader->use();
+          glBindFramebuffer(GL_FRAMEBUFFER, paniniFBO);
+          glViewport(0, 0, lowResWidth, lowResHeight);
+          glClear(GL_COLOR_BUFFER_BIT);
+          glActiveTexture(GL_TEXTURE0);
+          glBindTexture(GL_TEXTURE_2D, pixelColorTexture);
+          glActiveTexture(GL_TEXTURE1);
+          glBindTexture(GL_TEXTURE_2D, pixelDepthTexture);
+          RenderQuad();
+
           ditherShader->use();
           glActiveTexture(GL_TEXTURE0);
           glBindFramebuffer(GL_FRAMEBUFFER, ditherFBO);
           glViewport(0, 0, lowResWidth, lowResHeight);
           glClear(GL_COLOR_BUFFER_BIT);
-          glBindTexture(GL_TEXTURE_2D, pixelColorTexture);
+          glBindTexture(GL_TEXTURE_2D, paniniColorTexture);
           RenderQuad();
 
           bloomShader.use();
@@ -605,8 +654,6 @@ int main()
                     first_iteration = false;
           }
 
-          // composite the scene + blurred bloom into the vhs pass's input buffer
-          // instead of the screen, so vhsShader1 can sample the result as a texture
           glBindFramebuffer(GL_FRAMEBUFFER, vhsSceneFBO);
           glViewport(0, 0, SCR_WIDTH, SCR_HEIGHT);
           glClear(GL_COLOR_BUFFER_BIT);
@@ -648,7 +695,8 @@ int main()
                glActiveTexture(GL_TEXTURE0);
                glBindTexture(GL_TEXTURE_2D, hdrTexture);
                glActiveTexture(GL_TEXTURE1);
-               glBindTexture(GL_TEXTURE_2D, pixelDepthTexture);
+               // warped depth
+               glBindTexture(GL_TEXTURE_2D, paniniDepthTexture);
                glBindFramebuffer(GL_FRAMEBUFFER, vhs1FBO);
                glViewport(0, 0, SCR_WIDTH, SCR_HEIGHT);
                glClear(GL_COLOR_BUFFER_BIT);
@@ -712,6 +760,10 @@ int main()
      glDeleteTextures(1, &pixelColorTexture);
      glDeleteTextures(1, &pixelDepthTexture);
      glDeleteTextures(1, &normalTexture);
+
+     glDeleteFramebuffers(1, &paniniFBO);
+     glDeleteTextures(1, &paniniColorTexture);
+     glDeleteTextures(1, &paniniDepthTexture);
 
      glDeleteFramebuffers(1, &ditherFBO);
      glDeleteTextures(1, &ditheredTexture);

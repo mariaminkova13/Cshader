@@ -36,9 +36,8 @@ Shader *vignetteShader = nullptr;
 Shader *lightCubeShader = nullptr;
 Shader *vhsShader1 = nullptr;
 Shader *vhsShader2 = nullptr;
-Shader *boxBlurShader = nullptr;
-
-ImFont *japaneseFont = nullptr;
+//Shader *boxBlurShader = nullptr;
+Shader *paniniShader = nullptr;
 
 bool firstMouse = true;
 
@@ -208,9 +207,15 @@ void framebuffer_size_callback(GLFWwindow *window, int width, int height)
      lowResHeight = SCR_HEIGHT / pixelScale;
      glBindFramebuffer(GL_FRAMEBUFFER, pixelFBO);
      glBindTexture(GL_TEXTURE_2D, pixelColorTexture);
-     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, lowResWidth, lowResHeight, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
+     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, SCR_WIDTH, SCR_HEIGHT, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
      glBindTexture(GL_TEXTURE_2D, pixelDepthTexture);
-     glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH24_STENCIL8, lowResWidth, lowResHeight, 0, GL_DEPTH_STENCIL, GL_UNSIGNED_INT_24_8, NULL);
+     glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH24_STENCIL8, SCR_WIDTH, SCR_HEIGHT, 0, GL_DEPTH_STENCIL, GL_UNSIGNED_INT_24_8, NULL);
+
+     glBindFramebuffer(GL_FRAMEBUFFER, paniniFBO);
+     glBindTexture(GL_TEXTURE_2D, paniniColorTexture);
+     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, lowResWidth, lowResHeight, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
+     glBindTexture(GL_TEXTURE_2D, paniniDepthTexture);
+     glTexImage2D(GL_TEXTURE_2D, 0, GL_R32F, lowResWidth, lowResHeight, 0, GL_RED, GL_FLOAT, NULL);
 
      glBindFramebuffer(GL_FRAMEBUFFER, ditherFBO);
      glBindTexture(GL_TEXTURE_2D, ditheredTexture);
@@ -239,7 +244,7 @@ void framebuffer_size_callback(GLFWwindow *window, int width, int height)
      glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, SCR_WIDTH, SCR_HEIGHT, 0, GL_RGBA, GL_FLOAT, NULL);
 
      glBindTexture(GL_TEXTURE_2D, normalTexture);
-     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB16F, lowResWidth, lowResHeight, 0, GL_RGB, GL_FLOAT, NULL);
+     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB16F, SCR_WIDTH, SCR_HEIGHT, 0, GL_RGB, GL_FLOAT, NULL);
 
      glBindFramebuffer(GL_FRAMEBUFFER, 0);
 
@@ -247,10 +252,17 @@ void framebuffer_size_callback(GLFWwindow *window, int width, int height)
      ditherShader->setVec2("screenResolution", lowResWidth, lowResHeight);
 
      outlineShader->use();
+     // snap grid stays low-res on purpose: it's what gives the outline its chunky
+     // pixel-snapped look even though it's now rasterized into a full-res target
      outlineShader->setVec2("resolution", lowResWidth, lowResHeight);
+     outlineShader->setVec2("viewportSize", glm::vec2((float)SCR_WIDTH, (float)SCR_HEIGHT));
+     // outline width is defined in low-res "pixels"; scale by pixelScale since it's
+     // now measured against the full-res viewport, so it stays the same width
+     // after panini downsamples this pass back down to lowRes
+     outlineShader->setFloat("outlineWidthPixels", outlineWidthPixels * pixelScale);
 
      normalEdgeShader->use();
-     normalEdgeShader->setVec2("resolution", lowResWidth, lowResHeight);
+     normalEdgeShader->setVec2("resolution", SCR_WIDTH, SCR_HEIGHT);
 
      lightingShader->use();
      lightingShader->setVec2("resolution", SCR_WIDTH, SCR_HEIGHT);
@@ -393,7 +405,7 @@ int initGlfw()
      return 0;
 }
 
-ImGuiWindowFlags setting_window_flags = ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_MenuBar;
+ImGuiWindowFlags setting_window_flags = ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_AlwaysAutoResize;
 ImGuiWindowFlags window_flags = ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_AlwaysAutoResize;
 
 void initImGui(){
@@ -403,9 +415,6 @@ void initImGui(){
      ImGui_ImplOpenGL3_Init("#version 460");
 
      ImGuiIO &io = ImGui::GetIO();
-     ImFontConfig msGothicConfig;
-     msGothicConfig.FontNo = 2; //FIXMe
-     japaneseFont = io.Fonts->AddFontFromFileTTF("C:\\Windows\\Fonts\\msgothic.ttc", 18.0f, &msGothicConfig, io.Fonts->GetGlyphRangesJapanese());
      io.FontDefault = io.Fonts->AddFontFromFileTTF("C:\\Windows\\Fonts\\consola.ttf", 18.0f);
 
      ImGui::StyleColorsClassic();
@@ -426,34 +435,23 @@ void doSettingsWindow()
 {
     ImGui::Begin("Settings...", NULL, setting_window_flags);
 
-    if (ImGui::BeginMenuBar()){
-
-         if (ImGui::BeginMenu("Reset Settings"))
-         {
-              if (ImGui::MenuItem("confirm"))
-              { /* ... */
-              }
-              ImGui::EndMenu();
-         }
-
-         ImGui::EndMenuBar();
-    }
-
-
      if (ImGui::CollapsingHeader("Lighting"))
      {
      }
 
      if (ImGui::CollapsingHeader("Compression")){
-          if (ImGui::SliderFloat("pixelScale", &pixelScale, 2, 8))
+          if (ImGui::SliderFloat("pixelScale", &pixelScale, 2, 5))
           {
                lowResWidth = SCR_WIDTH / pixelScale;
                lowResHeight = SCR_HEIGHT / pixelScale;
-               glBindFramebuffer(GL_FRAMEBUFFER, pixelFBO);
-               glBindTexture(GL_TEXTURE_2D, pixelColorTexture);
+
+               // pixelColorTexture/pixelDepthTexture/normalTexture are full-res now (panini
+               // needs the un-pixelated scene) so they don't need to resize with pixelScale
+               glBindFramebuffer(GL_FRAMEBUFFER, paniniFBO);
+               glBindTexture(GL_TEXTURE_2D, paniniColorTexture);
                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, lowResWidth, lowResHeight, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
-               glBindTexture(GL_TEXTURE_2D, pixelDepthTexture);
-               glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH24_STENCIL8, lowResWidth, lowResHeight, 0, GL_DEPTH_STENCIL, GL_UNSIGNED_INT_24_8, NULL);
+               glBindTexture(GL_TEXTURE_2D, paniniDepthTexture);
+               glTexImage2D(GL_TEXTURE_2D, 0, GL_R32F, lowResWidth, lowResHeight, 0, GL_RED, GL_FLOAT, NULL);
 
                glBindFramebuffer(GL_FRAMEBUFFER, ditherFBO);
                glBindTexture(GL_TEXTURE_2D, ditheredTexture);
@@ -472,22 +470,21 @@ void doSettingsWindow()
                     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, lowResWidth, lowResHeight, 0, GL_RGBA, GL_FLOAT, NULL);
                }
 
-               glBindTexture(GL_TEXTURE_2D, normalTexture);
-               glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB16F, lowResWidth, lowResHeight, 0, GL_RGB, GL_FLOAT, NULL);
-               
                glBindFramebuffer(GL_FRAMEBUFFER, 0);
 
                ditherShader->use();
                ditherShader->setVec2("screenResolution", lowResWidth, lowResHeight);
 
-               normalEdgeShader->use();
-               normalEdgeShader->setVec2("resolution", lowResWidth, lowResHeight);
+               // outline width is measured against the full-res viewport now, so it has
+               // to be rescaled to stay the same apparent width after downsampling
+               outlineShader->use();
+               outlineShader->setFloat("outlineWidthPixels", outlineWidthPixels * pixelScale);
           }
 
      if (ImGui::Checkbox("Sharp Upscale", &sharpUpscaleEnabled)){
           GLint upscaleFilter = sharpUpscaleEnabled ? GL_NEAREST : GL_LINEAR;
 
-          glBindTexture(GL_TEXTURE_2D, pixelColorTexture);
+          glBindTexture(GL_TEXTURE_2D, paniniColorTexture);
           glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, lowResWidth, lowResHeight, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
           glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, upscaleFilter);
           glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, upscaleFilter);
@@ -594,6 +591,27 @@ if (ImGui::CollapsingHeader("Depth of Field"))
           {
                vignetteShader->use();
                vignetteShader->setFloat("vigIntensity", vigIntensity);
+          }
+     }
+
+     if (ImGui::CollapsingHeader("Projection"))
+     {
+          if(ImGui::SliderFloat("FOV", &fov, 45, 150)){
+               ZOOM = fov; //fixme?
+               paniniShader->use();
+               paniniShader->setFloat("fov_deg", fov);
+          }
+
+          if (ImGui::SliderFloat("paniniStrength", &paniniStrength, 0, 1))
+          {
+               paniniShader->use();
+               paniniShader->setFloat("strength", paniniStrength);
+          }
+
+          if (ImGui::SliderFloat("paniniFill", &paniniFill, 0, 1))
+          {
+               paniniShader->use();
+               paniniShader->setFloat("fill", paniniFill);
           }
      }
 

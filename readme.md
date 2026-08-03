@@ -35,6 +35,7 @@ Uses [GLFW](https://www.glfw.org/docs/latest/), [GLAD](https://glad.dav1d.de/), 
 - [VHS effect](https://www.shadertoy.com/view/tsfXWj)
 - [Sharpen Tutorial](https://ai.stanford.edu/~syyeung/cvweb/tutorial1.html)
 - [Optimize Gaussian Blur Tutorial](https://www.rastergrid.com/blog/2010/09/efficient-Gaussian-blur-with-linear-sampling/)
+- [Panini Projection](https://github.com/MMqd/godot-screenspace-projection/blob/d00f54f4acd328bc2162656a09f4b78a9a1e6364/addons/screenspace_projection/screenspace_projection.gdshader)
 
 ## Music
 - [echoes fade](https://open.spotify.com/track/67zd3NQPhiaRjNe37sQ7pE?si=dfc2ca21b4d348d7)
