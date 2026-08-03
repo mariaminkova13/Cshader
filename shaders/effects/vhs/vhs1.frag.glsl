@@ -6,8 +6,10 @@ uniform sampler2D image;
 uniform sampler2D depthTexture;
 uniform vec2 screenResolution;
 uniform vec2 nearFar;
-uniform float vhsMaxDistance;
+uniform float vhsBlendDistance;
 uniform float vhsMinDistance;
+
+float vhsMaxDistance = vhsBlendDistance + vhsBlendDistance;
 
 #define NTSC 0
 #define PAL 1
@@ -78,29 +80,41 @@ vec4 textureBicubic(sampler2D sampler, vec2 texCoords)
        mix(sample3, sample2, sx), mix(sample1, sample0, sx), sy);
 }
 
+float LinearizeDepth(float depth)
+{
+    float near = nearFar.x;
+    float far = nearFar.y;
+    float z = depth * 2.0 - 1.0; // back to NDC
+    return (2.0 * near * far) / (far + near - z * (far - near));
+}
+
 // Downsample buffer A and convert to YIQ color space
 
 
 vec3 downsampleVideo(vec2 uv, vec2 pixelSize, ivec2 samples)
 {
     //return texture(VIDEO_TEXTURE, uv).rgb * rgb2yiq;
-    
+
     vec2 uvStart = uv - pixelSize / 2.0;
     vec2 uvEnd = uv + pixelSize;
     
+    vec3 centerColor = texture(image, uv).rgb;
+
     vec3 result = vec3(0.0, 0.0, 0.0);
     for (int i_u = 0; i_u < samples.x; i_u++)
     {
         float u = mix(uvStart.x, uvEnd.x, float(i_u) / float(samples.x));
-        
+
         for (int i_v = 0; i_v < samples.y; i_v++)
         {
             float v = mix(uvStart.y, uvEnd.y, float(i_v) / float(samples.y));
-            
-            result += texture(image, vec2(u, v)).rgb;
+
+            vec2 sampleUV = vec2(u, v);
+            float tapDepth = LinearizeDepth(texture(depthTexture, sampleUV).r);
+            result += (tapDepth < vhsMinDistance) ? centerColor : texture(image, sampleUV).rgb;
         }
-    }    
-    
+    }
+
     return (result / float(samples.x * samples.y)) * rgb2yiq;
 }
 
@@ -123,14 +137,6 @@ vec2 rotate(vec2 v, float a)
 	return m * v;
 }
 
-float LinearizeDepth(float depth)
-{
-    float near = nearFar.x;
-    float far = nearFar.y;
-    float z = depth * 2.0 - 1.0; // back to NDC
-    return (2.0 * near * far) / (far + near - z * (far - near));
-}
-
 void main()
 {
     // depthFactor is 0 up to vhsMinDistance, ramps between
@@ -138,11 +144,17 @@ void main()
     float sceneDepth = LinearizeDepth(texture(depthTexture, TexCoords).r);
     float depthFactor = clamp((sceneDepth - vhsMinDistance) / max(vhsMaxDistance - vhsMinDistance, 0.001), 0.0, 1.0);
 
-    vec2 resLuminance = mix(vec2(screenResolution), min(maxResLuminance, vec2(screenResolution)), depthFactor);
-    vec2 resChroma = mix(vec2(screenResolution), min(maxResChroma, vec2(screenResolution)), depthFactor);
+    if (sceneDepth >= vhsMinDistance){
+        vec2 resLuminance = mix(vec2(screenResolution), min(maxResLuminance, vec2(screenResolution)), depthFactor);
+        vec2 resChroma = mix(vec2(screenResolution), min(maxResChroma, vec2(screenResolution)), depthFactor);
 
-    float luminance = downsampleVideo(TexCoords, resLuminance).r;
-    vec2 chroma = downsampleVideo(TexCoords, resChroma).gb;
+        float luminance = downsampleVideo(TexCoords, resLuminance).r;
+        vec2 chroma = downsampleVideo(TexCoords, resChroma).gb;
 
-    fragColor = vec4(luminance, chroma, 1);
+        fragColor = vec4(luminance, chroma, 1);
+    }
+
+    else {
+        fragColor = vec4(texture(image, TexCoords).rgb * rgb2yiq, 1);
+    }
 }

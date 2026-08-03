@@ -393,7 +393,7 @@ int initGlfw()
      return 0;
 }
 
-ImGuiWindowFlags setting_window_flags = ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_AlwaysAutoResize;
+ImGuiWindowFlags setting_window_flags = ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_MenuBar;
 ImGuiWindowFlags window_flags = ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_AlwaysAutoResize;
 
 void initImGui(){
@@ -424,7 +424,21 @@ void initImGui(){
 
 void doSettingsWindow()
 {
-     ImGui::Begin("Settings...", NULL, setting_window_flags);
+    ImGui::Begin("Settings...", NULL, setting_window_flags);
+
+    if (ImGui::BeginMenuBar()){
+
+         if (ImGui::BeginMenu("Reset Settings"))
+         {
+              if (ImGui::MenuItem("confirm"))
+              { /* ... */
+              }
+              ImGui::EndMenu();
+         }
+
+         ImGui::EndMenuBar();
+    }
+
 
      if (ImGui::CollapsingHeader("Lighting"))
      {
@@ -550,21 +564,18 @@ if (ImGui::CollapsingHeader("Depth of Field"))
      }
 
      ImGui::SeparatorText("VHS effect");
-     ImGui::Checkbox("doVHS", &doVHS); //FIXME why still some on close objecets
+     ImGui::Checkbox("doVHS", &doVHS);
 
      ImGui::BeginDisabled(!doVHS);
-     if (ImGui::SliderFloat("vhsMaxDistance", &vhsMaxDistance, 1, 40))
+     if (ImGui::SliderFloat("vhsBlendDistance", &vhsBlendDistance, 1, 20))
      {
-          // fix overlapping ranges
-          vhsMaxDistance = std::max(vhsMaxDistance, vhsMinDistance + 0.1f);
           vhsShader1->use();
-          vhsShader1->setFloat("vhsMaxDistance", vhsMaxDistance);
+          vhsShader1->setFloat("vhsBlendDistance", vhsBlendDistance);
           vhsShader2->use();
-          vhsShader2->setFloat("vhsMaxDistance", vhsMaxDistance);
+          vhsShader2->setFloat("vhsBlendDistance", vhsBlendDistance);
      }
      if (ImGui::SliderFloat("vhsMinDistance", &vhsMinDistance, 0, 40))
      {
-          vhsMinDistance = std::min(vhsMinDistance, vhsMaxDistance - 0.1f);
           vhsShader1->use();
           vhsShader1->setFloat("vhsMinDistance", vhsMinDistance);
           vhsShader2->use();

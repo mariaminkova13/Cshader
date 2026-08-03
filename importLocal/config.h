@@ -21,8 +21,8 @@ float jitter = 0.5;
 const float sensitivity = 0.1f;
 float maxFog = 0.75;
 
-float vhsMinDistance = 10.0;
-float vhsMaxDistance = 40.0;
+float vhsMinDistance = 30.0;
+float vhsBlendDistance = 20.0;
 
 float innerOutlineMultiplier = 0.2;
 

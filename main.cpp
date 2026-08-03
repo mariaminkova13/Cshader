@@ -418,7 +418,7 @@ int main()
      vhsShader1->setInt("depthTexture", 1);
      vhsShader1->setVec2("screenResolution", SCR_WIDTH, SCR_HEIGHT);
      vhsShader1->setVec2("nearFar", frustrumNear, frustrumFar);
-     vhsShader1->setFloat("vhsMaxDistance", vhsMaxDistance);
+     vhsShader1->setFloat("vhsBlendDistance", vhsBlendDistance);
      vhsShader1->setFloat("vhsMinDistance", vhsMinDistance);
 
      vhsShader2->use();
@@ -426,7 +426,7 @@ int main()
      vhsShader2->setInt("depthTexture", 1);
      vhsShader1->setVec2("nearFar", frustrumNear, frustrumFar);
      vhsShader2->setVec2("screenResolution", SCR_WIDTH, SCR_HEIGHT);
-     vhsShader2->setFloat("vhsMaxDistance", vhsMaxDistance);
+     vhsShader2->setFloat("vhsBlendDistance", vhsBlendDistance);
      vhsShader2->setFloat("vhsMinDistance", vhsMinDistance);
 
      g_renderFrame = [&]()
