@@ -21,6 +21,7 @@ float jitter = 0.25;
 float paniniStrength = 0.5;
 float paniniFill = 1.0;
 float fov = 150;
+float panini_s = 0;
 
 const float sensitivity = 0.1f;
 float maxFog = 0.75;

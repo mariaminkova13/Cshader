@@ -21,7 +21,7 @@ uniform float strength;
 uniform float fill;
 
 /* Panini vertical compensation for very wide angles, -1 to 1. */
-uniform float panini_s = 0.0;
+uniform float panini_s;
 
 /* Anisotropic filter radius caps (quality vs cost). */
 uniform int max_major_radius = 5;

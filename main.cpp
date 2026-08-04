@@ -20,7 +20,6 @@ unsigned int SCR_WIDTH, SCR_HEIGHT, lowResWidth, lowResHeight;
 unsigned int pixelFBO, pixelColorTexture, pixelDepthTexture, ditherFBO, ditheredTexture;
 unsigned int paniniFBO, paniniColorTexture, paniniDepthTexture;
 unsigned int pingpongFBO[2], pingpongBuffer[2], hdrFBO, colorBuffers[2], hdrTexture, vhs1Texture, vhs1FBO, vhsSceneFBO;
-unsigned int boxBlurFBO;
 unsigned int normalTexture;
 
 #include <camera.h>
@@ -82,7 +81,6 @@ int main()
      Shader bloomShader("effects/screen.vert.glsl", "effects/bloom/bloom.frag.glsl");
      Shader gaussBlurShader("effects/screen.vert.glsl", "effects/bloom/blurGauss.frag.glsl");
      Shader bloomBlendShader("effects/screen.vert.glsl", "effects/bloom/bloomBlend.frag.glsl");
-     // boxBlurShader = new Shader("effects/screen.vert.glsl", "effects/sharpen/blurBox.frag.glsl");
      vignetteShader = new Shader("effects/screen.vert.glsl", "effects/vig.frag.glsl");
      ditherShader = new Shader("effects/screen.vert.glsl", "effects/dither.frag.glsl");
      outlineShader = new Shader("effects/outline/outline.vert.glsl", "effects/outline/singleColor.frag.glsl");
@@ -450,6 +448,7 @@ int main()
      paniniShader->setFloat("fov_deg", fov);
      paniniShader->setFloat("strength", paniniStrength);
      paniniShader->setFloat("fill", paniniFill);
+     paniniShader->setFloat("panini_s", panini_s);
 
      vignetteShader->use();
      vignetteShader->setFloat("vigExtent", vigExtent);
@@ -473,8 +472,6 @@ int main()
 
      g_renderFrame = [&]()
      {
-          // render the scene at full resolution so panini can warp it before
-          // it gets pixelated down to lowResWidth/lowResHeight
           glBindFramebuffer(GL_FRAMEBUFFER, pixelFBO);
           glViewport(0, 0, SCR_WIDTH, SCR_HEIGHT);
           glEnable(GL_DEPTH_TEST);
@@ -680,15 +677,6 @@ int main()
           glBindTexture(GL_TEXTURE_2D, pingpongBuffer[!horizontal]);
           RenderQuad();
 
-          // boxBlurShader->use();
-          // glActiveTexture(GL_TEXTURE0);
-          // glBindFramebuffer(GL_FRAMEBUFFER, hdrFBO);
-          // glViewport(0, 0, SCR_WIDTH, SCR_HEIGHT);
-          // glClear(GL_COLOR_BUFFER_BIT);
-          // glBindTexture(GL_TEXTURE_2D, hdrTexture);
-
-          // getDetailShader->use();
-
           if (doVHS)
           {
                vhsShader1->use();
@@ -720,6 +708,7 @@ int main()
 
           // vignette
           vignetteShader->use();
+          glEnable(GL_DITHER);
           glEnable(GL_BLEND);
           glBlendFunc(GL_DST_COLOR, GL_ZERO);
           glDrawArrays(GL_TRIANGLES, 0, 6);
@@ -746,44 +735,11 @@ int main()
      // clean up
      g_renderFrame = nullptr;
 
-     glDeleteVertexArrays(1, &cubeVAO);
-     glDeleteVertexArrays(1, &lightCubeVAO);
-     glDeleteVertexArrays(1, &sphereVAO);
-     glDeleteBuffers(1, &VBO);
-     glDeleteBuffers(1, &EBO);
-     glDeleteBuffers(1, &sphereVBO);
-     glDeleteBuffers(1, &sphereEBO);
-
-     glDeleteVertexArrays(1, &quadVAO);
-     glDeleteBuffers(1, &quadVBO);
-     glDeleteFramebuffers(1, &pixelFBO);
-     glDeleteTextures(1, &pixelColorTexture);
-     glDeleteTextures(1, &pixelDepthTexture);
-     glDeleteTextures(1, &normalTexture);
-
-     glDeleteFramebuffers(1, &paniniFBO);
-     glDeleteTextures(1, &paniniColorTexture);
-     glDeleteTextures(1, &paniniDepthTexture);
-
-     glDeleteFramebuffers(1, &ditherFBO);
-     glDeleteTextures(1, &ditheredTexture);
-
-     glDeleteFramebuffers(1, &hdrFBO);
-     glDeleteTextures(2, colorBuffers);
-     glDeleteFramebuffers(2, pingpongFBO);
-     glDeleteTextures(2, pingpongBuffer);
-
-     glDeleteFramebuffers(1, &vhsSceneFBO);
-     glDeleteTextures(1, &hdrTexture);
-     glDeleteTextures(1, &vhs1Texture);
-     glDeleteFramebuffers(1, &vhs1FBO);
-
      mciSendStringW(L"close bgmusic", NULL, 0, NULL);
 
      ImGui_ImplOpenGL3_Shutdown();
      ImGui_ImplGlfw_Shutdown();
-     // ImGui::DestroyContext(); FIXMR
-     //TODO also clean up shaders
+     ImGui::DestroyContext();
 
      glfwTerminate();
      return 0;

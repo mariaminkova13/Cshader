@@ -20,6 +20,8 @@ public:
      // constructor generates the shader on the fly
      Shader(const std::string &vertexPath, const std::string &fragmentPath)
      {
+          std::unordered_map<std::string, GLint> locationCache;
+          
           std::string fullVertexPath = exeDir + shaderFolder + vertexPath;
           std::string fullFragmentPath = exeDir + shaderFolder + fragmentPath;
 

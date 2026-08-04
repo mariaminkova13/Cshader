@@ -596,22 +596,22 @@ if (ImGui::CollapsingHeader("Depth of Field"))
 
      if (ImGui::CollapsingHeader("Projection"))
      {
-          if(ImGui::SliderFloat("FOV", &fov, 45, 150)){
+          if(ImGui::SliderFloat("FOV", &fov, 90, 200)){
                ZOOM = fov; //fixme?
                paniniShader->use();
                paniniShader->setFloat("fov_deg", fov);
           }
 
-          if (ImGui::SliderFloat("paniniStrength", &paniniStrength, 0, 1))
+          if (ImGui::SliderFloat("paniniStrength", &paniniStrength, 0.25, 1))
           {
                paniniShader->use();
                paniniShader->setFloat("strength", paniniStrength);
           }
 
-          if (ImGui::SliderFloat("paniniFill", &paniniFill, 0, 1))
+          if (ImGui::SliderFloat("panini_s", &panini_s, 0, 1))
           {
                paniniShader->use();
-               paniniShader->setFloat("fill", paniniFill);
+               paniniShader->setFloat("panini_s", panini_s);
           }
      }
 
@@ -661,7 +661,7 @@ void setWindowRounding(){
 }
 
 void setIcon(){
-     std::string iconPath = exeDir + "/icon.ico";
+     std::string iconPath = exeDir + "/opengl.ico";
      HICON hIcon = (HICON)LoadImage(
          NULL, iconPath.c_str(), IMAGE_ICON, 32, 32, LR_LOADFROMFILE);
 
