@@ -18,10 +18,12 @@ float ditherStrength = 1.0;
 float deditherStrength = 0.5;
 float jitter = 0.25;
 
-float paniniStrength = 0.5;
+float paniniStrength = 0.7;
 float paniniFill = 1.0;
 float fov = 150;
 float panini_s = 0;
+
+bool worldOutline = true;
 
 const float sensitivity = 0.1f;
 float maxFog = 0.75;

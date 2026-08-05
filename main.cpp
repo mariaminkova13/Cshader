@@ -74,10 +74,13 @@ int main()
      playRandomSong();
 
      glEnable(GL_DEPTH_TEST);
-     glEnable(GL_STENCIL_TEST);
 
-     lightingShader = new Shader("vert.glsl", "frag.glsl");
-     lightCubeShader = new Shader("vert.glsl", "lightSource-frag.glsl");
+     if (worldOutline){
+          glEnable(GL_STENCIL_TEST);
+     }
+
+     lightingShader = new Shader("lighting.vert.glsl", "lighting.frag.glsl");
+     lightCubeShader = new Shader("lightSource/lightSource.vert.glsl", "lightSource/lightSource.frag.glsl");
      Shader bloomShader("effects/screen.vert.glsl", "effects/bloom/bloom.frag.glsl");
      Shader gaussBlurShader("effects/screen.vert.glsl", "effects/bloom/blurGauss.frag.glsl");
      Shader bloomBlendShader("effects/screen.vert.glsl", "effects/bloom/bloomBlend.frag.glsl");
@@ -316,9 +319,6 @@ int main()
      unsigned int paniniAttachments[2] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
      glDrawBuffers(2, paniniAttachments);
 
-     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
-          std::cout << "ERROR: panini framebuffer is not complete!" << std::endl;
-
      glBindFramebuffer(GL_FRAMEBUFFER, 0);
 
      glGenFramebuffers(1, &ditherFBO);
@@ -505,8 +505,10 @@ int main()
           lightingShader->setVec3("viewPos", camera.Position);
 
           // write 1 into the stencil buffer wherever the objects are drawn
-          glStencilFunc(GL_ALWAYS, 1, 0xFF);
-          glStencilMask(0xFF);
+          if (worldOutline){
+               glStencilFunc(GL_ALWAYS, 1, 0xFF);
+               glStencilMask(0xFF);
+          }
 
           glBindVertexArray(cubeVAO);
 
@@ -539,7 +541,10 @@ int main()
           glDrawBuffers(1, pixelAttachmentsBoth);
 
           // don't let lightcube write to the stencil buffer
-          glStencilMask(0x00);
+          if (worldOutline){
+               glStencilMask(0x00);
+          }
+
           lightCubeShader->use();
           lightCubeShader->setMat4("projection", projection);
           lightCubeShader->setMat4("view", view);
@@ -552,8 +557,10 @@ int main()
           glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0);
 
           // only where does not already hold this frame's silhouette
-          glStencilFunc(GL_NOTEQUAL, 1, 0xFF);
-          glStencilMask(0x00);
+          if (worldOutline){
+               glStencilFunc(GL_NOTEQUAL, 1, 0xFF);
+               glStencilMask(0x00);
+          }
 
           //ssao
           // glGenTextures(1, &gPosition);
@@ -577,23 +584,26 @@ int main()
           //      ssaoKernel.push_back(sample);
           // }
 
-          outlineShader->use();
-          outlineShader->setMat4("view", view);
-          outlineShader->setMat4("projection", projection);
-
-          glBindVertexArray(cubeVAO);
-          for (unsigned int i = 0; i < 10; i++)
+          if (worldOutline)
           {
-               outlineShader->setMat4("model", cubeModels[i]);
-               glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0);
+               outlineShader->use();
+               outlineShader->setMat4("view", view);
+               outlineShader->setMat4("projection", projection);
+
+               glBindVertexArray(cubeVAO);
+               for (unsigned int i = 0; i < 10; i++)
+               {
+                    outlineShader->setMat4("model", cubeModels[i]);
+                    glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0);
+               }
+
+               glBindVertexArray(sphereVAO);
+               outlineShader->setMat4("model", sphereModel);
+               glDrawElements(GL_TRIANGLES, (GLsizei)sphereIndices.size(), GL_UNSIGNED_INT, 0);
+
+               glStencilMask(0xFF);
+               glStencilFunc(GL_ALWAYS, 1, 0xFF);
           }
-
-          glBindVertexArray(sphereVAO);
-          outlineShader->setMat4("model", sphereModel);
-          glDrawElements(GL_TRIANGLES, (GLsizei)sphereIndices.size(), GL_UNSIGNED_INT, 0);
-
-          glStencilMask(0xFF);
-          glStencilFunc(GL_ALWAYS, 1, 0xFF);
 
           glDisable(GL_DEPTH_TEST);
 
@@ -739,7 +749,7 @@ int main()
 
      ImGui_ImplOpenGL3_Shutdown();
      ImGui_ImplGlfw_Shutdown();
-     ImGui::DestroyContext();
+     //ImGui::DestroyContext();
 
      glfwTerminate();
      return 0;

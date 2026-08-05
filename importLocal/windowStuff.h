@@ -622,6 +622,8 @@ if (ImGui::CollapsingHeader("Depth of Field"))
           normalEdgeShader->setFloat("innerOutlineMultiplier", innerOutlineMultiplier);
      }
 
+     ImGui::Checkbox("worldOutline", &worldOutline);
+
      // update rect
      ImVec2 settingsPos = ImGui::GetWindowPos();
      ImVec2 settingsSize = ImGui::GetWindowSize();
