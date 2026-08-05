@@ -1,337 +1,108 @@
-#define ANIMATE_NOISE 1
+#version 330 core
+#define ANIMATE_NOISE 0
+out vec4 fragColor;
 
-const float c_pi = 3.14159265359f;
-const float c_goldenRatioConjugate = 0.61803398875f; // also just fract(goldenRatio)
+uniform sampler2D image;
+uniform sampler2D sceneDepth;
+uniform sampler2D shadowMap;  // depth from the light's point of view
 
-const float c_FOV = 90.0f; // in degrees
-const float c_cameraDistance = 80.0f;
-const float c_minCameraAngle = 0.0f;
-const float c_maxCameraAngle = c_pi;
-const vec3 c_cameraAt = vec3(0.0f, 40.0f, 0.0f);
-const float c_rayMaxDist = 10000.0f;
+const int c_numRayMarchSteps = 8;
 
-#define c_lightDir normalize(vec3(0.0f, 0.0f, 0.2f))
-const vec3 c_lightColor = vec3(1.0f, 0.8f, 0.5f);
-const vec3 c_lightAmbient = vec3(0.05f, 0.05f, 0.05f);
+const float c_fogDensity = 0.1;
+uniform vec3 c_fogColorLit;
+uniform vec3 c_fogColorUnlit;
 
-const vec2 c_defaultMousePos = vec2(200.0f / 800.0f, 275.0f / 450.0f);
+// how far to march when a ray hits nothing (background/sky), so fog still fades
+// the horizon in instead of marching out to some arbitrarily huge distance
+const float c_maxFogDist = 200.0;
 
-const float c_hitNormalNudge = 0.1f;
+uniform vec2 iResolution;
+uniform int iFrame;
 
-const int c_numRayMarchSteps = 16;
+// real scene camera, mirrored from the rasterized pass so the raymarch matches what's on screen
+uniform vec3 cameraPos;
+uniform vec3 cameraFront;
+uniform vec3 cameraRight;
+uniform vec3 cameraUp;
+uniform float camFovY; // vertical FOV, radians
+uniform mat4 invViewProj; // inverse(projection * view), reconstructs world position from depth
 
-const float c_fogDensity = 0.002f;
-const vec3 c_fogColorLit = vec3(1.0f, 1.0f, 1.0f);
-const vec3 c_fogColorUnlit = vec3(0.0f, 0.0f, 0.0f);
+// real scene light, mirrored from the point light used in lighting.frag.glsl
+uniform vec3 lightPos;
+uniform mat4 lightSpaceMatrix; // the light's projection * view, for shadow map lookups
 
-// ACES tone mapping curve fit to go from HDR to LDR
-//https://knarkowicz.wordpress.com/2016/01/06/aces-filmic-tone-mapping-curve/
-vec3 ACESFilm(vec3 x)
-{
-    float a = 2.51f;
-    float b = 0.03f;
-    float c = 2.43f;
-    float d = 0.59f;
-    float e = 0.14f;
-    return clamp((x*(a*x + b)) / (x*(c*x + d) + e), 0.0f, 1.0f);
-}
-
-vec3 LessThan(vec3 f, float value)
-{
-    return vec3(
-        (f.x < value) ? 1.0f : 0.0f,
-        (f.y < value) ? 1.0f : 0.0f,
-        (f.z < value) ? 1.0f : 0.0f);
-}
-
-vec3 LinearToSRGB(vec3 rgb)
-{
-    rgb = clamp(rgb, 0.0f, 1.0f);
-    
-    return mix(
-        pow(rgb * 1.055f, vec3(1.f / 2.4f)) - 0.055f,
-        rgb * 12.92f,
-        LessThan(rgb, 0.0031308f)
-    );
-}
-
-// this noise, including the 5.58... scrolling constant are from Jorge Jimenez
-float InterleavedGradientNoise(vec2 pixel, int frame) 
+float InterleavedGradientNoise(vec2 pixel, int frame)
 {
     pixel += (float(frame) * 5.588238f);
-    return fract(52.9829189f * fract(0.06711056f*float(pixel.x) + 0.00583715f*float(pixel.y)));  
-}
-float hash13(vec3 p3)
-{
-     p3  = fract(p3 * .1031);
-    p3 += dot(p3, p3.yzx + 33.33);
-    return fract((p3.x + p3.y) * p3.z);
+    return fract(52.9829189f * fract(0.06711056f*float(pixel.x) + 0.00583715f*float(pixel.y)));
 }
 
-struct SRayHitInfo
+// reconstructs the world-space position the rasterizer drew at this pixel
+vec3 WorldPosFromDepth(vec2 uv, float depth)
 {
-    float dist;
-    vec3 normal;
-    vec3 diffuse;
-};
-    
-bool RayVsObj(in vec3 rayPos, in vec3 rayDir, inout SRayHitInfo info, in vec4 sphere, in vec3 diffuse)
-{
-	//get the vector from the center of this sphere to where the ray begins.
-	vec3 m = rayPos - sphere.xyz;
-
-    //get the dot product of the above vector and the ray's vector
-	float b = dot(m, rayDir);
-
-	float c = dot(m, m) - sphere.w * sphere.w;
-
-	//exit if r's origin outside s (c > 0) and r pointing away from s (b > 0)
-	if(c > 0.0 && b > 0.0)
-		return false;
-
-	//calculate discriminant
-	float discr = b * b - c;
-
-	//a negative discriminant corresponds to ray missing sphere
-	if(discr < 0.0)
-		return false;
-    
-	//ray now found to intersect sphere, compute smallest t value of intersection
-    bool fromInside = false;
-	float dist = -b - sqrt(discr);
-    if (dist < 0.0f)
-    {
-        fromInside = true;
-        dist = -b + sqrt(discr);
-    }
-    
-	if (dist > 0.0f && dist < info.dist)
-    {
-        info.dist = dist;        
-        info.normal = normalize((rayPos+rayDir*dist) - sphere.xyz) * (fromInside ? -1.0f : 1.0f);
-		info.diffuse = diffuse;        
-        return true;
-    }
-    
-    return false;
-}
-    
-bool RayVsPlane(in vec3 rayPos, in vec3 rayDir, inout SRayHitInfo info, in vec4 plane, in vec3 diffuse)
-{
-    float dist = -1.0f;
-    float denom = dot(plane.xyz, rayDir);
-    if (abs(denom) > 0.001f)
-    {
-        dist = (plane.w - dot(plane.xyz, rayPos)) / denom;
-    
-        if (dist > 0.0f && dist < info.dist)
-        {
-            info.dist = dist;        
-            info.normal = plane.xyz;
-            info.diffuse = diffuse;
-            return true;
-        }
-    }
-    return false;
+    vec4 ndc = vec4(uv * 2.0f - 1.0f, depth * 2.0f - 1.0f, 1.0f);
+    vec4 worldPos = invViewProj * ndc;
+    return worldPos.xyz / worldPos.w;
 }
 
-float ScalarTriple(vec3 u, vec3 v, vec3 w)
+float bias = 0.0025;
+
+// 1.0 if worldPos is lit by the light, 0.0 if it's in shadow
+float ShadowFactor(vec3 worldPos)
 {
-    return dot(cross(u, v), w);
+    vec4 lightClip = lightSpaceMatrix * vec4(worldPos, 1.0f);
+    vec3 lightNDC = lightClip.xyz / lightClip.w;
+    vec3 shadowUV = lightNDC * 0.5f + 0.5f;
+
+    if (shadowUV.x < 0.0f || shadowUV.x > 1.0f || shadowUV.y < 0.0f || shadowUV.y > 1.0f || shadowUV.z > 1.0f)
+        return 1.0f; // outside the shadow map's frustum: assume lit
+
+    float closestDepth = texture(shadowMap, shadowUV.xy).r;
+    return (shadowUV.z - bias > closestDepth) ? 0.0f : 1.0f;
 }
 
-bool RayVsQuad(in vec3 rayPos, in vec3 rayDir, inout SRayHitInfo info, in vec3 a, in vec3 b, in vec3 c, in vec3 d, in vec3 diffuse, bool doubleSided)
+void main()
 {
-    // calculate normal and flip vertices order if needed
-    vec3 normal = normalize(cross(c-a, c-b));
-    if (doubleSided && dot(normal, rayDir) > 0.0f)
-    {
-        normal *= -1.0f;
-        
-		vec3 temp = d;
-        d = a;
-        a = temp;
-        
-        temp = b;
-        b = c;
-        c = temp;
-    }
-    
-    vec3 p = rayPos;
-    vec3 q = rayPos + rayDir;
-    vec3 pq = q - p;
-    vec3 pa = a - p;
-    vec3 pb = b - p;
-    vec3 pc = c - p;
-    
-    // determine which triangle to test against by testing against diagonal first
-    vec3 m = cross(pc, pq);
-    float v = dot(pa, m);
-    vec3 intersectPos;
-    if (v >= 0.0f)
-    {
-        // test against triangle a,b,c
-        float u = -dot(pb, m);
-        if (u < 0.0f) return false;
-        float w = ScalarTriple(pq, pb, pa);
-        if (w < 0.0f) return false;
-        float denom = 1.0f / (u+v+w);
-        u*=denom;
-        v*=denom;
-        w*=denom;
-        intersectPos = u*a+v*b+w*c;
-    }
-    else
-    {
-        vec3 pd = d - p;
-        float u = dot(pd, m);
-        if (u < 0.0f) return false;
-        float w = ScalarTriple(pq, pa, pd);
-        if (w < 0.0f) return false;
-        v = -v;
-        float denom = 1.0f / (u+v+w);
-        u*=denom;
-        v*=denom;
-        w*=denom;
-        intersectPos = u*a+v*d+w*c;
-    }
-    
-    float dist;
-    if (abs(rayDir.x) > 0.1f)
-    {
-        dist = (intersectPos.x - rayPos.x) / rayDir.x;
-    }
-    else if (abs(rayDir.y) > 0.1f)
-    {
-        dist = (intersectPos.y - rayPos.y) / rayDir.y;
-    }
-    else
-    {
-        dist = (intersectPos.z - rayPos.z) / rayDir.z;
-    }
-    
-	if (dist > 0.0f && dist < info.dist)
-    {
-        info.dist = dist;        
-        info.normal = normal;
-		info.diffuse = diffuse;        
-        return true;
-    }    
-    
-    return false;
-}
+    // calculate the ray direction for this pixel from the real scene camera,
+    // so the raymarched fog lines up with what's already on screen
+    vec2 uv = gl_FragCoord.xy / iResolution.xy;
+	float aspectRatio = iResolution.x / iResolution.y;
+    vec2 ndc = uv * 2.0f - 1.0f;
+    float tanHalfFovY = tan(camFovY * 0.5f);
+    vec3 rayDir = normalize(cameraFront
+        + cameraRight * (ndc.x * tanHalfFovY * aspectRatio)
+        + cameraUp    * (ndc.y * tanHalfFovY));
 
-SRayHitInfo RayVsScene(in vec3 rayPos, in vec3 rayDir)
-{
-    SRayHitInfo hitInfo;
-    hitInfo.dist = c_rayMaxDist;
+    vec3 sceneColor = texture(image, uv).rgb;
+    float depthSample = texture(sceneDepth, uv).r;
 
-    // the floor
-    RayVsPlane(rayPos, rayDir, hitInfo, vec4(0.0f, 1.0f, 0.0f, 0.0f), vec3(0.2f, 0.2f, 0.2f));
-    
-    // some floating spheres to cast shadows
-    RayVsObj(rayPos, rayDir, hitInfo, vec4(-60.0f, 40.0f, 0.0f, 10.0f), vec3(1.0f, 0.0f, 1.0f));
-    RayVsObj(rayPos, rayDir, hitInfo, vec4(-30.0f, 40.0f, 0.0f, 10.0f), vec3(1.0f, 0.0f, 0.0f));
-    RayVsObj(rayPos, rayDir, hitInfo, vec4(0.0f, 40.0f, 0.0f, 10.0f), vec3(0.0f, 1.0f, 0.0f));
-    RayVsObj(rayPos, rayDir, hitInfo, vec4(30.0f, 40.0f, 0.0f, 10.0f), vec3(0.0f, 0.0f, 1.0f));
-    RayVsObj(rayPos, rayDir, hitInfo, vec4(60.0f, 40.0f, 0.0f, 10.0f), vec3(1.0f, 1.0f, 0.0f));     
-    
-    return hitInfo;
-}
+    // how far along the ray the real geometry is; capped when the ray hits nothing (sky)
+    float rayHitTime = c_maxFogDist;
+    if (depthSample < 0.9999f)
+    {
+        vec3 hitWorldPos = WorldPosFromDepth(uv, depthSample);
+        rayHitTime = min(length(hitWorldPos - cameraPos), c_maxFogDist);
+    }
 
-
-vec3 GetColorForRay(in vec3 rayPos, in vec3 rayDir, out float hitDistance)
-{
-    // trace primary ray
-	SRayHitInfo hitInfo = RayVsScene(rayPos, rayDir);
-    
-    // set the hitDistance out parameter
-    hitDistance = hitInfo.dist;
-    
-    if (hitInfo.dist == c_rayMaxDist)
-        return texture(iChannel0, rayDir).rgb;
-    
-    // trace shadow ray
-    vec3 hitPos = rayPos + rayDir * hitInfo.dist;
-    hitPos += hitInfo.normal * c_hitNormalNudge;
-    SRayHitInfo shadowHitInfo = RayVsScene(hitPos, c_lightDir);
-    float shadowTerm = (shadowHitInfo.dist == c_rayMaxDist) ? 1.0f : 0.0f;
-    
-    // do diffuse lighting
-    float dp = clamp(dot(hitInfo.normal, c_lightDir), 0.0f, 1.0f);
-	return c_lightAmbient * hitInfo.diffuse + dp * hitInfo.diffuse * c_lightColor * shadowTerm;
-}
-
-// ray march from the camera to the depth of what the ray hit to do some simple scattering
-vec3 ApplyFog(in vec3 rayPos, in vec3 rayDir, in vec3 pixelColor, in float rayHitTime, in int panel, in vec2 pixelPos)
-{         
-    // Offset the start of the ray between 0 and 1 ray marching steps.
-    // This turns banding into noise.
+    // offset the start of the ray between 0 and 1 ray marching steps, turning banding into noise
     int frame = 0;
     #if ANIMATE_NOISE
     	frame = iFrame % 64;
     #endif
-    
-    float startRayOffset = 0.0f;
-    if (panel == 0)
-    {
-        startRayOffset = 0.5f;
-    }
-    else if (panel == 3)
-    {
-        // interleaved gradient noise
-        startRayOffset = InterleavedGradientNoise(pixelPos, frame);
-    }
-    
-    // calculate how much of the ray is in direct light by taking a fixed number of steps down the ray
-    // and calculating the percent.
-    // Note: in a rasterizer, you'd replace the RayVsScene raytracing with a shadow map lookup!
+    float startRayOffset = InterleavedGradientNoise(gl_FragCoord.xy, frame);
+
+    // march toward the hit point, sampling the shadow map at each step to find
+    // how much of the ray is in direct light
     float fogLitPercent = 0.0f;
     for (int i = 0; i < c_numRayMarchSteps; ++i)
     {
-        vec3 testPos = rayPos + rayDir * rayHitTime * ((float(i)+startRayOffset) / float(c_numRayMarchSteps));
-        SRayHitInfo shadowHitInfo = RayVsScene(testPos, c_lightDir);
-        fogLitPercent = mix(fogLitPercent, (shadowHitInfo.dist == c_rayMaxDist) ? 1.0f : 0.0f, 1.0f / float(i+1));
+        vec3 testPos = cameraPos + rayDir * rayHitTime * ((float(i)+startRayOffset) / float(c_numRayMarchSteps));
+        fogLitPercent = mix(fogLitPercent, ShadowFactor(testPos), 1.0f / float(i+1));
     }
-    
+
     vec3 fogColor = mix(c_fogColorUnlit, c_fogColorLit, fogLitPercent);
     float absorb = exp(-rayHitTime * c_fogDensity);
-    return mix(fogColor, pixelColor, absorb);
-}
+    vec3 pixelColor = mix(fogColor, sceneColor, absorb);
 
-void mainImage( out vec4 fragColor, in vec2 fragCoord )
-{
-    // get the camera vectors
-    vec3 cameraPos, cameraFwd, cameraUp, cameraRight;
-    GetCameraVectors(cameraPos, cameraFwd, cameraUp, cameraRight);    
-    
-    // calculate the ray direction for this pixel
-    vec2 uv = fragCoord/iResolution.xy;
-	float aspectRatio = iResolution.x / iResolution.y;
-    int panel = 0;
-    vec3 rayDir;
-    {   
-        panel = int(dot(floor(uv*2.0f), vec2(1.0f, 2.0f)));
-        
-		vec2 screen = fract(uv*2.0f) * 2.0f - 1.0f;
-        screen.y /= aspectRatio;
-                
-        float cameraDistance = tan(c_FOV * 0.5f * c_pi / 180.0f);       
-        rayDir = vec3(screen, cameraDistance);
-        rayDir = normalize(mat3(cameraRight, cameraUp, cameraFwd) * rayDir);
-    }
-    
-    // do rendering for this pixel
-    float rayHitTime;
-    vec3 pixelColor = GetColorForRay(cameraPos, rayDir, rayHitTime);
-    
-    // apply fog
-    pixelColor = ApplyFog(cameraPos, rayDir, pixelColor, rayHitTime, panel, fragCoord);
-    
-    // tone map the color to bring it from unbound HDR levels to SDR levels
-    pixelColor = ACESFilm(pixelColor);
-    
-    // convert to sRGB, then output
-    pixelColor = LinearToSRGB(pixelColor);
-    fragColor = vec4(pixelColor, 1.0f);        
+    fragColor = vec4(pixelColor, 1.0);
 }
