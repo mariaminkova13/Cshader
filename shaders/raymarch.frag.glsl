@@ -1,5 +1,5 @@
 #version 330 core
-#define ANIMATE_NOISE 0
+#define ANIMATE_NOISE 1
 out vec4 fragColor;
 
 uniform sampler2D image;
@@ -11,6 +11,16 @@ const int c_numRayMarchSteps = 8;
 const float c_fogDensity = 0.1;
 uniform vec3 c_fogColorLit;
 uniform vec3 c_fogColorUnlit;
+
+// extra darkening applied to c_fogColorUnlit only in the volumetric shadow test, so shadowed
+// fog reads clearly darker than plain ambient fog without touching ambient lighting elsewhere
+const float c_shadowDarken = 0.25;
+
+// the shadow test fades out between these distances (from the camera) instead of being a hard
+// on/off, so fog right behind objects still darkens even with no receiving surface there, but
+// rays marching out into open background don't paint the caster's shadow onto the far horizon
+const float c_shadowFadeStart = 25.0;
+const float c_shadowFadeEnd = 60.0;
 
 // how far to march when a ray hits nothing (background/sky), so fog still fades
 // the horizon in instead of marching out to some arbitrarily huge distance
@@ -47,7 +57,10 @@ vec3 WorldPosFromDepth(vec2 uv, float depth)
 
 float bias = 0.0025;
 
-// 1.0 if worldPos is lit by the light, 0.0 if it's in shadow
+// 1.0 if worldPos is lit by the light, 0.0 if it's in shadow, graduated in between --
+// PCF (percentage-closer filtering): average several nearby taps instead of one hard
+// compare, so shadow edges come out soft instead of a single-texel jagged cutoff. that
+// hard edge was what read as noise once it got dithered by the per-pixel ray offset.
 float ShadowFactor(vec3 worldPos)
 {
     vec4 lightClip = lightSpaceMatrix * vec4(worldPos, 1.0f);
@@ -57,8 +70,17 @@ float ShadowFactor(vec3 worldPos)
     if (shadowUV.x < 0.0f || shadowUV.x > 1.0f || shadowUV.y < 0.0f || shadowUV.y > 1.0f || shadowUV.z > 1.0f)
         return 1.0f; // outside the shadow map's frustum: assume lit
 
-    float closestDepth = texture(shadowMap, shadowUV.xy).r;
-    return (shadowUV.z - bias > closestDepth) ? 0.0f : 1.0f;
+    vec2 texelSize = 1.0f / vec2(textureSize(shadowMap, 0));
+    float litSum = 0.0f;
+    for (int y = -1; y <= 1; ++y)
+    {
+        for (int x = -1; x <= 1; ++x)
+        {
+            float closestDepth = texture(shadowMap, shadowUV.xy + vec2(x, y) * texelSize).r;
+            litSum += (shadowUV.z - bias > closestDepth) ? 0.0f : 1.0f;
+        }
+    }
+    return litSum / 9.0f;
 }
 
 void main()
@@ -77,8 +99,9 @@ void main()
     float depthSample = texture(sceneDepth, uv).r;
 
     // how far along the ray the real geometry is; capped when the ray hits nothing (sky)
+    bool hitGeometry = depthSample < 0.9999f;
     float rayHitTime = c_maxFogDist;
-    if (depthSample < 0.9999f)
+    if (hitGeometry)
     {
         vec3 hitWorldPos = WorldPosFromDepth(uv, depthSample);
         rayHitTime = min(length(hitWorldPos - cameraPos), c_maxFogDist);
@@ -89,20 +112,35 @@ void main()
     #if ANIMATE_NOISE
     	frame = iFrame % 64;
     #endif
-    float startRayOffset = InterleavedGradientNoise(gl_FragCoord.xy, frame);
 
-    // march toward the hit point, sampling the shadow map at each step to find
-    // how much of the ray is in direct light
-    float fogLitPercent = 0.0f;
+   float startRayOffset = InterleavedGradientNoise(gl_FragCoord.xy, frame);
+    //float startRayOffset = 0.5;
+
+    //TODO smooth 
+
+    // march toward the hit point, accumulating in-scattered light step by step so a
+    // shadow only darkens the stretch of fog it actually covers instead of the whole ray.
+    float stepDist = rayHitTime / float(c_numRayMarchSteps);
+    float stepAbsorb = exp(-c_fogDensity * stepDist);
+    vec3 accumFog = vec3(0.0f);
+    float transmittance = 1.0f;
     for (int i = 0; i < c_numRayMarchSteps; ++i)
     {
-        vec3 testPos = cameraPos + rayDir * rayHitTime * ((float(i)+startRayOffset) / float(c_numRayMarchSteps));
-        fogLitPercent = mix(fogLitPercent, ShadowFactor(testPos), 1.0f / float(i+1));
+        float t = stepDist * (float(i) + startRayOffset);
+        vec3 testPos = cameraPos + rayDir * t;
+
+        // fade the shadow test out with distance instead of a hard cutoff: keeps fog right
+        // behind objects dark even when nothing is there to receive the shadow, while rays
+        // marching out into open background stop short of painting a shape on the horizon
+        float shadowFade = smoothstep(c_shadowFadeStart, c_shadowFadeEnd, t);
+        float lit = mix(ShadowFactor(testPos), 1.0f, shadowFade);
+        vec3 stepColor = mix(c_fogColorUnlit, c_fogColorLit, lit);
+
+        accumFog += stepColor * (1.0f - stepAbsorb) * transmittance;
+        transmittance *= stepAbsorb;
     }
 
-    vec3 fogColor = mix(c_fogColorUnlit, c_fogColorLit, fogLitPercent);
-    float absorb = exp(-rayHitTime * c_fogDensity);
-    vec3 pixelColor = mix(fogColor, sceneColor, absorb);
+    vec3 pixelColor = sceneColor * transmittance + accumFog;
 
     fragColor = vec4(pixelColor, 1.0);
 }

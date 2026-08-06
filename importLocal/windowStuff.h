@@ -626,7 +626,7 @@ if (ImGui::CollapsingHeader("Depth of Field"))
 
      ImGui::SliderInt("bloomBlurIterations", &bloomBlurIterations, 2, 100);
 
-     if (ImGui::SliderFloat("innerOutlineMultiplier", &innerOutlineMultiplier, 0, 0.25)){
+     if (ImGui::SliderFloat("innerOutlineMultiplier", &innerOutlineMultiplier, 0, 0.5)){
           normalEdgeShader->use();
           normalEdgeShader->setFloat("innerOutlineMultiplier", innerOutlineMultiplier);
      }

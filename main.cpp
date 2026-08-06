@@ -169,7 +169,7 @@ int main()
      glBindVertexArray(0);
 
      lightingShader->use();
-     lightingShader->setVec3("fogColor", fogColor * ambientBrightness);
+     lightingShader->setVec3("fogColor", fogColor);
      lightingShader->setFloat("fogDistance", fogDistance);
      lightingShader->setFloat("maxFog", maxFog);
      setupMaterials();
@@ -431,7 +431,7 @@ int main()
      outlineShader->setFloat("outlineWidthPixels", outlineWidthPixels);
      outlineShader->setVec2("viewportSize", glm::vec2((float)SCR_WIDTH, (float)SCR_HEIGHT));
      outlineShader->setVec2("nearFar", frustrumNear, frustrumFar);
-     outlineShader->setVec3("fogColor", fogColor * ambientBrightness);
+     outlineShader->setVec3("fogColor", fogColor);
      outlineShader->setFloat("ambientBrightness", ambientBrightness);
      outlineShader->setFloat("fogDistance", fogDistance);
      outlineShader->setFloat("maxFog", maxFog);

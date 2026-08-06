@@ -28,14 +28,16 @@ bool worldOutline = true;
 const float sensitivity = 0.1f;
 float maxFog = 0.75;
 
+bool jpeg = true;
+
 float vhsMinDistance = 30.0;
 float vhsBlendDistance = 20.0;
 
-float innerOutlineMultiplier = 0.2;
+float innerOutlineMultiplier = 0.25;
 
 float pixelScale = 2;
 bool sharpUpscaleEnabled = true;
-bool doVHS = true;
+bool doVHS = false;
 
 float vigExtent = 0.2;
 float vigIntensity = 10.0;
