@@ -113,8 +113,7 @@ void main()
     	frame = iFrame % 64;
     #endif
 
-   float startRayOffset = InterleavedGradientNoise(gl_FragCoord.xy, frame);
-    //float startRayOffset = 0.5;
+    float startRayOffset = InterleavedGradientNoise(gl_FragCoord.xy, frame);
 
     //TODO smooth 
 

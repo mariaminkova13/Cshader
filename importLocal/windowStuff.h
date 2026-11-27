@@ -36,9 +36,9 @@ Shader *vignetteShader = nullptr;
 Shader *lightCubeShader = nullptr;
 Shader *vhsShader1 = nullptr;
 Shader *vhsShader2 = nullptr;
-Shader *raymarchShader = nullptr;
+// Shader *raymarchShader = nullptr;
 Shader *paniniShader = nullptr;
-Shader *shadowDepthShader = nullptr;
+// Shader *shadowDepthShader = nullptr;
 
 bool firstMouse = true;
 
@@ -218,9 +218,9 @@ void framebuffer_size_callback(GLFWwindow *window, int width, int height)
      glBindTexture(GL_TEXTURE_2D, paniniDepthTexture);
      glTexImage2D(GL_TEXTURE_2D, 0, GL_R32F, lowResWidth, lowResHeight, 0, GL_RED, GL_FLOAT, NULL);
 
-     glBindFramebuffer(GL_FRAMEBUFFER, raymarchFBO);
-     glBindTexture(GL_TEXTURE_2D, raymarchColorTexture);
-     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, lowResWidth, lowResHeight, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
+     // glBindFramebuffer(GL_FRAMEBUFFER, raymarchFBO);
+     // glBindTexture(GL_TEXTURE_2D, raymarchColorTexture);
+     // glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, lowResWidth, lowResHeight, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
 
      glBindFramebuffer(GL_FRAMEBUFFER, ditherFBO);
      glBindTexture(GL_TEXTURE_2D, ditheredTexture);
@@ -280,8 +280,8 @@ void framebuffer_size_callback(GLFWwindow *window, int width, int height)
      vhsShader2->use();
      vhsShader2->setVec2("screenResolution", SCR_WIDTH, SCR_HEIGHT);
 
-     raymarchShader->use();
-     raymarchShader->setVec2("iResolution", lowResWidth, lowResHeight);
+     // raymarchShader->use();
+     // raymarchShader->setVec2("iResolution", lowResWidth, lowResHeight);
 }
 
 // process all input
@@ -461,8 +461,8 @@ void doSettingsWindow()
                glBindTexture(GL_TEXTURE_2D, paniniDepthTexture);
                glTexImage2D(GL_TEXTURE_2D, 0, GL_R32F, lowResWidth, lowResHeight, 0, GL_RED, GL_FLOAT, NULL);
 
-               glBindTexture(GL_TEXTURE_2D, raymarchColorTexture);
-               glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, lowResWidth, lowResHeight, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
+               // glBindTexture(GL_TEXTURE_2D, raymarchColorTexture);
+               // glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, lowResWidth, lowResHeight, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
 
                glBindFramebuffer(GL_FRAMEBUFFER, ditherFBO);
                glBindTexture(GL_TEXTURE_2D, ditheredTexture);
@@ -486,8 +486,8 @@ void doSettingsWindow()
                ditherShader->use();
                ditherShader->setVec2("screenResolution", lowResWidth, lowResHeight);
 
-               raymarchShader->use();
-               raymarchShader->setVec2("iResolution", lowResWidth, lowResHeight);
+               // raymarchShader->use();
+               // raymarchShader->setVec2("iResolution", lowResWidth, lowResHeight);
           }
 
      if (ImGui::Checkbox("Sharp Upscale", &sharpUpscaleEnabled)){

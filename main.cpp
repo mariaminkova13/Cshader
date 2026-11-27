@@ -17,14 +17,14 @@
 #include <stb_image.h>
 
 unsigned int SCR_WIDTH, SCR_HEIGHT, lowResWidth, lowResHeight;
-int raymarchFrame = 0;
+// int raymarchFrame = 0;
 unsigned int pixelFBO, pixelColorTexture, pixelDepthTexture, ditherFBO, ditheredTexture;
 unsigned int paniniFBO, paniniColorTexture, paniniDepthTexture;
 unsigned int pingpongFBO[2], pingpongBuffer[2], hdrFBO, colorBuffers[2], hdrTexture, vhs1Texture, vhs1FBO, vhsSceneFBO;
 unsigned int normalTexture;
-unsigned int raymarchFBO, raymarchColorTexture;
-unsigned int shadowFBO, shadowDepthTexture;
-const unsigned int SHADOW_WIDTH = 2048, SHADOW_HEIGHT = 2048;
+// unsigned int raymarchFBO, raymarchColorTexture;
+// unsigned int shadowFBO, shadowDepthTexture;
+// const unsigned int SHADOW_WIDTH = 2048, SHADOW_HEIGHT = 2048;
 
 #include <camera.h>
 Camera camera(glm::vec3(0.0f, 0.0f, 3.0f));
@@ -97,8 +97,8 @@ int main()
      vhsShader1 = new Shader("screen.vert.glsl", "effects/vhs/vhs1.frag.glsl");
      vhsShader2 = new Shader("screen.vert.glsl", "effects/vhs/vhs2.frag.glsl");
      paniniShader = new Shader("screen.vert.glsl", "panini.frag.glsl");
-     raymarchShader = new Shader("screen.vert.glsl", "raymarch.frag.glsl");
-     shadowDepthShader = new Shader("shadowDepth.vert.glsl", "shadowDepth.frag.glsl");
+     // raymarchShader = new Shader("screen.vert.glsl", "raymarch.frag.glsl");
+     // shadowDepthShader = new Shader("shadowDepth.vert.glsl", "shadowDepth.frag.glsl");
 
      glm::vec3 cubePositions[] = {
          glm::vec3(0.0f, 0.0f, -2.0f),
@@ -260,34 +260,34 @@ int main()
      // the full-res, undistorted source textures (UV lookups don't care about the target's
      // own resolution), but rendering the output at low-res makes the IGN dither pattern
      // read as chunky pixel-art grain instead of being smoothed away by panini's downsample
-     glGenFramebuffers(1, &raymarchFBO);
-     glBindFramebuffer(GL_FRAMEBUFFER, raymarchFBO);
+     // glGenFramebuffers(1, &raymarchFBO);
+     // glBindFramebuffer(GL_FRAMEBUFFER, raymarchFBO);
 
-     glGenTextures(1, &raymarchColorTexture);
-     glBindTexture(GL_TEXTURE_2D, raymarchColorTexture);
-     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, upscaleFilter);
-     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, upscaleFilter);
-     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, lowResWidth, lowResHeight, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
-     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, raymarchColorTexture, 0);
+     // glGenTextures(1, &raymarchColorTexture);
+     // glBindTexture(GL_TEXTURE_2D, raymarchColorTexture);
+     // glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, upscaleFilter);
+     // glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, upscaleFilter);
+     // glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, lowResWidth, lowResHeight, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
+     // glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, raymarchColorTexture, 0);
 
      glBindFramebuffer(GL_FRAMEBUFFER, 0);
 
      // depth-only render from the light's point of view, for the raymarch fog's shadow test
-     glGenFramebuffers(1, &shadowFBO);
-     glBindFramebuffer(GL_FRAMEBUFFER, shadowFBO);
+     // glGenFramebuffers(1, &shadowFBO);
+     // glBindFramebuffer(GL_FRAMEBUFFER, shadowFBO);
 
-     glGenTextures(1, &shadowDepthTexture);
-     glBindTexture(GL_TEXTURE_2D, shadowDepthTexture);
-     glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT, SHADOW_WIDTH, SHADOW_HEIGHT, 0, GL_DEPTH_COMPONENT, GL_FLOAT, NULL);
-     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
-     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_BORDER);
-     float shadowBorderColor[] = {1.0f, 1.0f, 1.0f, 1.0f}; // outside the frustum reads as max depth (never occluding)
-     glTexParameterfv(GL_TEXTURE_2D, GL_TEXTURE_BORDER_COLOR, shadowBorderColor);
-     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, shadowDepthTexture, 0);
-     glDrawBuffer(GL_NONE);
-     glReadBuffer(GL_NONE);
+     // glGenTextures(1, &shadowDepthTexture);
+     // glBindTexture(GL_TEXTURE_2D, shadowDepthTexture);
+     // glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT, SHADOW_WIDTH, SHADOW_HEIGHT, 0, GL_DEPTH_COMPONENT, GL_FLOAT, NULL);
+     // glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+     // glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+     // glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
+     // glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_BORDER);
+     // float shadowBorderColor[] = {1.0f, 1.0f, 1.0f, 1.0f}; // outside the frustum reads as max depth (never occluding)
+     // glTexParameterfv(GL_TEXTURE_2D, GL_TEXTURE_BORDER_COLOR, shadowBorderColor);
+     // glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, shadowDepthTexture, 0);
+     // glDrawBuffer(GL_NONE);
+     // glReadBuffer(GL_NONE);
 
      glBindFramebuffer(GL_FRAMEBUFFER, 0);
 
@@ -357,13 +357,13 @@ int main()
 
      glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
 
-     raymarchShader->use();
-     raymarchShader->setInt("image", 0);
-     raymarchShader->setInt("sceneDepth", 1);
-     raymarchShader->setInt("shadowMap", 2);
-     raymarchShader->setVec3("c_fogColorLit", fogColor);
-     raymarchShader->setVec2("iResolution", lowResWidth, lowResHeight);
-     raymarchShader->setVec3("c_fogColorUnlit", ambientBrightness, ambientBrightness, ambientBrightness);
+     // raymarchShader->use();
+     // raymarchShader->setInt("image", 0);
+     // raymarchShader->setInt("sceneDepth", 1);
+     // raymarchShader->setInt("shadowMap", 2);
+     // raymarchShader->setVec3("c_fogColorLit", fogColor);
+     // raymarchShader->setVec2("iResolution", lowResWidth, lowResHeight);
+     // raymarchShader->setVec3("c_fogColorUnlit", ambientBrightness, ambientBrightness, ambientBrightness);
 
      ditherShader->use();
      ditherShader->setInt("image", 0);
@@ -623,55 +623,55 @@ int main()
           glDisable(GL_BLEND);
 
           // ---- shadow map: depth from the light's POV, feeds the raymarch fog's occlusion test ----
-          glm::mat4 lightProjection = glm::perspective(glm::radians(90.0f), 1.0f, 0.5f, 25.0f);
-          glm::mat4 lightView = glm::lookAt(lightPos, glm::vec3(0.0f), glm::vec3(0.0f, 1.0f, 0.0f));
-          glm::mat4 lightSpaceMatrix = lightProjection * lightView;
+          // glm::mat4 lightProjection = glm::perspective(glm::radians(90.0f), 1.0f, 0.5f, 25.0f);
+          // glm::mat4 lightView = glm::lookAt(lightPos, glm::vec3(0.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+          // glm::mat4 lightSpaceMatrix = lightProjection * lightView;
 
-          shadowDepthShader->use();
-          shadowDepthShader->setMat4("lightSpaceMatrix", lightSpaceMatrix);
-          glBindFramebuffer(GL_FRAMEBUFFER, shadowFBO);
-          glViewport(0, 0, SHADOW_WIDTH, SHADOW_HEIGHT);
-          glClear(GL_DEPTH_BUFFER_BIT);
-          glEnable(GL_DEPTH_TEST);
-          glEnable(GL_CULL_FACE);
-          glCullFace(GL_FRONT); // reduces shadow acne on the casters themselves
+          // shadowDepthShader->use();
+          // shadowDepthShader->setMat4("lightSpaceMatrix", lightSpaceMatrix);
+          // glBindFramebuffer(GL_FRAMEBUFFER, shadowFBO);
+          // glViewport(0, 0, SHADOW_WIDTH, SHADOW_HEIGHT);
+          // glClear(GL_DEPTH_BUFFER_BIT);
+          // glEnable(GL_DEPTH_TEST);
+          // glEnable(GL_CULL_FACE);
+          // glCullFace(GL_FRONT); // reduces shadow acne on the casters themselves
 
-          glBindVertexArray(cubeVAO);
-          for (unsigned int i = 0; i < 10; i++)
-          {
-               shadowDepthShader->setMat4("model", cubeModels[i]);
-               glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0);
-          }
+          // glBindVertexArray(cubeVAO);
+          // for (unsigned int i = 0; i < 10; i++)
+          // {
+          //      shadowDepthShader->setMat4("model", cubeModels[i]);
+          //      glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0);
+          // }
 
-          glBindVertexArray(sphereVAO);
-          shadowDepthShader->setMat4("model", sphereModel);
-          glDrawElements(GL_TRIANGLES, (GLsizei)sphereIndices.size(), GL_UNSIGNED_INT, 0);
+          // glBindVertexArray(sphereVAO);
+          // shadowDepthShader->setMat4("model", sphereModel);
+          // glDrawElements(GL_TRIANGLES, (GLsizei)sphereIndices.size(), GL_UNSIGNED_INT, 0);
 
-          glCullFace(GL_BACK);
-          glDisable(GL_CULL_FACE);
-          glDisable(GL_DEPTH_TEST);
+          // glCullFace(GL_BACK);
+          // glDisable(GL_CULL_FACE);
+          // glDisable(GL_DEPTH_TEST);
 
           // ---- raymarch fog: full-res, undistorted camera space, before panini warps anything ----
-          raymarchShader->use();
-          raymarchShader->setVec3("cameraPos", camera.Position);
-          raymarchShader->setVec3("cameraFront", camera.Front);
-          raymarchShader->setVec3("cameraRight", camera.Right);
-          raymarchShader->setVec3("cameraUp", camera.Up);
-          raymarchShader->setFloat("camFovY", glm::radians(camera.Zoom));
-          raymarchShader->setMat4("invViewProj", glm::inverse(projection * view));
-          raymarchShader->setVec3("lightPos", lightPos);
-          raymarchShader->setMat4("lightSpaceMatrix", lightSpaceMatrix);
-          raymarchShader->setInt("iFrame", raymarchFrame++);
-          glBindFramebuffer(GL_FRAMEBUFFER, raymarchFBO);
-          glViewport(0, 0, lowResWidth, lowResHeight);
-          glClear(GL_COLOR_BUFFER_BIT);
-          glActiveTexture(GL_TEXTURE0);
-          glBindTexture(GL_TEXTURE_2D, pixelColorTexture);
-          glActiveTexture(GL_TEXTURE1);
-          glBindTexture(GL_TEXTURE_2D, pixelDepthTexture);
-          glActiveTexture(GL_TEXTURE2);
-          glBindTexture(GL_TEXTURE_2D, shadowDepthTexture);
-          RenderQuad();
+          // raymarchShader->use();
+          // raymarchShader->setVec3("cameraPos", camera.Position);
+          // raymarchShader->setVec3("cameraFront", camera.Front);
+          // raymarchShader->setVec3("cameraRight", camera.Right);
+          // raymarchShader->setVec3("cameraUp", camera.Up);
+          // raymarchShader->setFloat("camFovY", glm::radians(camera.Zoom));
+          // raymarchShader->setMat4("invViewProj", glm::inverse(projection * view));
+          // raymarchShader->setVec3("lightPos", lightPos);
+          // raymarchShader->setMat4("lightSpaceMatrix", lightSpaceMatrix);
+          // raymarchShader->setInt("iFrame", raymarchFrame++);
+          // glBindFramebuffer(GL_FRAMEBUFFER, raymarchFBO);
+          // glViewport(0, 0, lowResWidth, lowResHeight);
+          // glClear(GL_COLOR_BUFFER_BIT);
+          // glActiveTexture(GL_TEXTURE0);
+          // glBindTexture(GL_TEXTURE_2D, pixelColorTexture);
+          // glActiveTexture(GL_TEXTURE1);
+          // glBindTexture(GL_TEXTURE_2D, pixelDepthTexture);
+          // glActiveTexture(GL_TEXTURE2);
+          // glBindTexture(GL_TEXTURE_2D, shadowDepthTexture);
+          // RenderQuad();
 
           // warp everything
           paniniShader->use();
@@ -679,7 +679,8 @@ int main()
           glViewport(0, 0, lowResWidth, lowResHeight);
           glClear(GL_COLOR_BUFFER_BIT);
           glActiveTexture(GL_TEXTURE0);
-          glBindTexture(GL_TEXTURE_2D, raymarchColorTexture);
+          // glBindTexture(GL_TEXTURE_2D, raymarchColorTexture);
+          glBindTexture(GL_TEXTURE_2D, pixelColorTexture); //to replace raymarch texture
           glActiveTexture(GL_TEXTURE1);
           glBindTexture(GL_TEXTURE_2D, pixelDepthTexture);
           RenderQuad();
