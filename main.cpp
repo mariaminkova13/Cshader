@@ -193,6 +193,7 @@ int main()
      lightingShader->setFloat("light.quadratic", 0.032f);
      lightingShader->setFloat("jitter", jitter);
      lightingShader->setVec2("resolution", SCR_WIDTH, SCR_HEIGHT);
+     lightingShader->setBool("gouraud_specular", gouraudSpecular);
 
      lightCubeShader->use();
      lightCubeShader->setVec3("lightColor", lightColor);
@@ -587,7 +588,7 @@ int main()
           //      ssaoKernel.push_back(sample);
           // }
 
-          if (worldOutline)
+          if (worldOutline) //todo make thhis depth-based instead, with blank background having infinite depth
           {
                outlineShader->use();
                outlineShader->setMat4("view", view);

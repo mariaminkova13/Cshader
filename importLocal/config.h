@@ -45,11 +45,13 @@ float vigIntensity = 10.0;
 int bayerFactor = 4;
 bool purpDitherStyle = false;
 
+bool gouraudSpecular = false;
+
 Shader *lightingShader = nullptr;
 
 void setupMaterials(){
      lightingShader->setFloat("waxyThing.shininess", 2.0);
-     lightingShader->setFloat("waxyThing.specularStrength", 0.2);
+     lightingShader->setFloat("waxyThing.specularStrength", 0.3);
      lightingShader->setVec3("waxyThing.objectColor", 0.3f, 0.3f, 0.3f);
      lightingShader->setVec4("waxyThing.specularColor", 1.0, 1.0, 0.0, 0.5);
 }

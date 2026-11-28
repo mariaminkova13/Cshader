@@ -445,6 +445,10 @@ void doSettingsWindow()
 
      if (ImGui::CollapsingHeader("Lighting"))
      {
+          if (ImGui::Checkbox("gouraudSpecular", &gouraudSpecular)){
+               lightingShader->use();
+               lightingShader->setBool("gouraud_specular", gouraudSpecular);
+          }
      }
 
      if (ImGui::CollapsingHeader("Compression")){

@@ -1,2 +1,5 @@
 higher fov is lower fov?
 smooth raymarching shadows
+fresnel
+FIX INNER OUTLINE.
+instead of world outline, do a depth-based outline. have blank screen be infinite depth
