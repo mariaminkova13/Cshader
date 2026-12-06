@@ -46,6 +46,7 @@ int bayerFactor = 4;
 bool purpDitherStyle = false;
 
 bool gouraudSpecular = false;
+bool gouraudDiffuse = true;
 
 Shader *lightingShader = nullptr;
 

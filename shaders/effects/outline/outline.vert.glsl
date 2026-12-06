@@ -5,6 +5,8 @@ uniform mat4 model;
 uniform mat4 view;
 uniform mat4 projection;
 
+uniform sampler2D depthTexture;
+
 uniform vec2 resolution;
 uniform float jitter;
 
@@ -28,8 +30,7 @@ vec4 snap_to_position(vec4 base_position)
 
 void main()
 {
-    // these shapes are centered on their local origin, so the position
-    // direction doubles as the outward expansion direction
+    // these shapes are centered on their local origin, so the position direction doubles as the outward expansion direction
     vec3 expandDir = normalize(aPos);
 
     mat4 modelView = view * model;

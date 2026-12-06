@@ -1,6 +1,6 @@
 //if luminance above certain value, add to buffer to use for bloom
 
-#version 460
+#version 330 core
 
 #define PI 3.141
 
@@ -21,6 +21,7 @@ uniform float fogDistance;
 uniform float maxFog;
 
 uniform bool gouraud_specular;
+uniform bool gouraud_diffuse;
 
 vec3 fogColorAdjusted = fogColor * min(ambientBrightness * 4.5, 1.1);
 
@@ -62,9 +63,14 @@ void main()
     float distance = length(light.position - FragPos);
     float attenuation = 1.0 / (light.constant + light.linear * distance + light.quadratic * (distance * distance));
 
-    //to see normal
-    // vec3 faceNormal = normalize(cross(dFdx(FragPos), dFdy(FragPos)));
-    // NormalColor = vec4(faceNormal, 1.0);
+    vec3 faceNormal = normalize(cross(dFdx(FragPos), dFdy(FragPos)));
+    NormalColor = vec4(faceNormal, 1.0);
+
+    if (!gouraud_diffuse) {
+        vec3 diffuse = max(dot(norm, lightDir), 0.0) * light.color;
+        diffuse *= attenuation;
+        FragColor = vec4((diffuse + ambientBrightness) * waxyThing.objectColor, 1.0);
+    }
 
     //specular
     if (!gouraud_specular){

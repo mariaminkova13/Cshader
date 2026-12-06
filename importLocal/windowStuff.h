@@ -449,6 +449,11 @@ void doSettingsWindow()
                lightingShader->use();
                lightingShader->setBool("gouraud_specular", gouraudSpecular);
           }
+
+          if (ImGui::Checkbox("gouraudDiffuse", &gouraudDiffuse)){
+               lightingShader->use();
+               lightingShader->setBool("gouraud_diffuse", gouraudDiffuse);
+          }
      }
 
      if (ImGui::CollapsingHeader("Compression")){

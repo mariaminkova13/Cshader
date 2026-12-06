@@ -48,6 +48,6 @@ void main()
     float fogFactor = clamp(LinearizeDepth(centerDepth) / fogDistance, 0.0, maxFog);
 
     FragColor = vec4(0.05, 0.05, 0.05, alpha * innerOutlineMultiplier * (1-fogFactor));
-
-    FragColor = vec3(alpha), 1.0
+    //FragColor = vec4(vec3(edge), 1.0);
+    // FragColor = vec4(vec3(alpha), 1.0);
 }

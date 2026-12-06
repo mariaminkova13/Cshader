@@ -17,6 +17,7 @@ uniform float ambientBrightness;
 uniform float jitter;
 
 uniform bool gouraud_specular;
+uniform bool gouraud_diffuse;
 
 struct Light {
     vec3 position; 
@@ -57,16 +58,18 @@ void main()
 
     vec3 norm = normalize(mat3(transpose(inverse(model))) * aNormal);
     Normal = norm; //if comment this the specular becomes a subsurface scattering thing??
-    vec3 lightDir = normalize(light.position - VertPos);  
 
+    vec3 lightDir = normalize(light.position - VertPos);  
     vec3 diffuse = max(dot(norm, lightDir), 0.0) * light.color;
 
     float distance = length(light.position - VertPos);
     float attenuation = 1.0 / (light.constant + light.linear * distance + light.quadratic * (distance * distance));
-    diffuse *= attenuation;
 
     //TODO fix ambient color. Lower opacity with mix()? to make shadows bluer use blending
-    vertexColor = (diffuse + ambientBrightness) * waxyThing.objectColor;
+    if (gouraud_diffuse) {
+        diffuse *= attenuation;
+        vertexColor = (diffuse + ambientBrightness) * waxyThing.objectColor;
+    }
 
     if (gouraud_specular){
         vec3 viewDir = normalize(viewPos - VertPos);

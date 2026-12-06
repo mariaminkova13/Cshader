@@ -194,6 +194,7 @@ int main()
      lightingShader->setFloat("jitter", jitter);
      lightingShader->setVec2("resolution", SCR_WIDTH, SCR_HEIGHT);
      lightingShader->setBool("gouraud_specular", gouraudSpecular);
+     lightingShader->setBool("gouraud_diffuse", gouraudDiffuse);
 
      lightCubeShader->use();
      lightCubeShader->setVec3("lightColor", lightColor);
