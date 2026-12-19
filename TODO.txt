@@ -1,5 +1,11 @@
 higher fov is lower fov?
 smooth raymarching shadows
 fresnel
-FIX INNER OUTLINE.
 instead of world outline, do a depth-based outline. have blank screen be infinite depth
+option for box blur bloom and not gaussian
+slow auto exposure
+option for outline vertices to be not vertices but pixel-based
+compile with settings built in
+IGN and/or dithering for transparency
+surface-stable fractal dithering, with square pixel clusters and not dots, tweak the look. Cubemap?
+different dithering textures like https://www.artstation.com/marketplace/p/0klqx/dithering-shader-unreal-engine-5, cutscenes in https://www.youtube.com/watch?v=jvyRg6XJHfE

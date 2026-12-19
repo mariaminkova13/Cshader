@@ -1,5 +1,9 @@
 #version 330 core
 layout (location = 0) in vec3 aPos;
+layout (location = 1) in vec2 aTexCoord;
+out float linearDepth;
+
+vec2 TexCoords = aTexCoord;
 
 uniform mat4 model;
 uniform mat4 view;
@@ -12,8 +16,16 @@ uniform float jitter;
 
 uniform vec2 viewportSize;
 uniform float outlineWidthPixels;
-//todo outline objects (based on high enough contrast in depth buffer?)
-//todo outline inner edges based on high enough contrast in normals buffer
+
+uniform vec2 nearFar;
+float near = nearFar.x;
+float far = nearFar.y;
+
+float LinearizeDepth(float depth)
+{
+    float z = depth * 2.0 - 1.0; // back to NDC
+    return (2.0 * near * far) / (far + near - z * (far - near));
+}
 
 vec4 snap_to_position(vec4 base_position)
 {

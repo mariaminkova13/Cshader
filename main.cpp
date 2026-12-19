@@ -17,8 +17,8 @@
 #include <stb_image.h>
 
 unsigned int SCR_WIDTH, SCR_HEIGHT, lowResWidth, lowResHeight;
-// int raymarchFrame = 0;
-unsigned int pixelFBO, pixelColorTexture, pixelDepthTexture, ditherFBO, ditheredTexture;
+int unsigned pixelFBO, pixelColorTexture, pixelDepthTexture, ditherFBO, ditheredTexture, stencilTexture;
+
 unsigned int paniniFBO, paniniColorTexture, paniniDepthTexture;
 unsigned int pingpongFBO[2], pingpongBuffer[2], hdrFBO, colorBuffers[2], hdrTexture, vhs1Texture, vhs1FBO, vhsSceneFBO;
 unsigned int normalTexture;
@@ -97,6 +97,7 @@ int main()
      vhsShader1 = new Shader("screen.vert.glsl", "effects/vhs/vhs1.frag.glsl");
      vhsShader2 = new Shader("screen.vert.glsl", "effects/vhs/vhs2.frag.glsl");
      paniniShader = new Shader("screen.vert.glsl", "panini.frag.glsl");
+     depthEdgeShader = new Shader("screen.vert.glsl", "effects/outline/depthEdge.frag.glsl");
      // raymarchShader = new Shader("screen.vert.glsl", "raymarch.frag.glsl");
      // shadowDepthShader = new Shader("shadowDepth.vert.glsl", "shadowDepth.frag.glsl");
 
@@ -235,8 +236,8 @@ int main()
      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
      glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, pixelColorTexture, 0);
-
-     // depth +stencil as a texture
+     
+     // depth + stencil as a texture
      glGenTextures(1, &pixelDepthTexture);
      glBindTexture(GL_TEXTURE_2D, pixelDepthTexture);
      glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH24_STENCIL8, SCR_WIDTH, SCR_HEIGHT, 0, GL_DEPTH_STENCIL, GL_UNSIGNED_INT_24_8, NULL);
@@ -245,6 +246,7 @@ int main()
      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
      glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_TEXTURE_2D, pixelDepthTexture, 0);
+
 
      // world-space normals
      glGenTextures(1, &normalTexture);
@@ -293,8 +295,8 @@ int main()
 
      glBindFramebuffer(GL_FRAMEBUFFER, 0);
 
-     // panini warps the full-res scene above and downsamples it into this low-res
-     // buffer in one pass (its anisotropic sampling doubles as the pixelation downscale)
+     // panini warps the full-res scene above and downsamples it
+     // in one pass (its anisotropic sampling doubles as the pixelation downscale)
      glGenFramebuffers(1, &paniniFBO);
      glBindFramebuffer(GL_FRAMEBUFFER, paniniFBO);
 
@@ -450,6 +452,18 @@ int main()
      normalEdgeShader->setVec2("nearFar", frustrumNear, frustrumFar);
      normalEdgeShader->setFloat("innerOutlineMultiplier", innerOutlineMultiplier);
 
+     glStencilMask(0xFF);
+     glStencilFunc(GL_ALWAYS, 1, 0xFF);
+     glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
+     glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+     glDisable(GL_DEPTH_TEST);
+     depthEdgeShader->use();
+     depthEdgeShader->setInt("depthTexture", 1);
+     depthEdgeShader->setVec2("resolution", SCR_WIDTH, SCR_HEIGHT);
+     depthEdgeShader->setVec2("nearFar", frustrumNear, frustrumFar);
+     depthEdgeShader->setFloat("depthEdgeThreshold", depthEdgeThreshold);
+     glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+
      paniniShader->use();
      paniniShader->setInt("screen_tex", 0);
      paniniShader->setInt("depth_tex", 1);
@@ -509,11 +523,13 @@ int main()
 
           lightingShader->setVec3("viewPos", camera.Position);
 
-          // write 1 into the stencil buffer wherever the objects are drawn
-          if (worldOutline){
-               glStencilFunc(GL_ALWAYS, 1, 0xFF);
-               glStencilMask(0xFF);
-          }
+          // if (worldOutline){
+          //      glStencilMask(0xFF);
+          //      glStencilFunc(GL_ALWAYS, 1, 0xFF);
+          //      glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
+          //      glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+          //      glDisable(GL_DEPTH_TEST);
+          // }
 
           glBindVertexArray(cubeVAO);
 

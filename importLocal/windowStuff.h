@@ -39,6 +39,7 @@ Shader *vhsShader2 = nullptr;
 // Shader *raymarchShader = nullptr;
 Shader *paniniShader = nullptr;
 // Shader *shadowDepthShader = nullptr;
+Shader *depthEdgeShader = nullptr;
 
 bool firstMouse = true;
 

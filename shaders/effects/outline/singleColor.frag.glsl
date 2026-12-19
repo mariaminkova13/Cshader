@@ -1,4 +1,5 @@
 #version 330 core
+in float linearDepth;
 out vec4 FragColor;
 
 uniform vec3 fogColor;
@@ -21,7 +22,9 @@ void main()
 {
     FragColor = vec4(0.05, 0.05, 0.05, 0.5);
 
-     //fog
+    //fog
     float fogFactor = clamp(LinearizeDepth(gl_FragCoord.z) / fogDistance, 0.0, maxFog);
     FragColor.rgb = mix(FragColor.rgb, fogColorAdjusted, fogFactor);
+
+    // FragColor.rgb = vec3(linearDepth);
 }

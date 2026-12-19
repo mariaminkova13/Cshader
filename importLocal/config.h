@@ -13,6 +13,7 @@ glm::vec3 fogColor(0.5f, 0.5f, 0.6f);
 float fogDistance = 20.0;
 float outlineWidthPixels = 1.0f;
 float normalEdgeThreshold = 0.25f;
+float depthEdgeThreshold = 0.25f;
 int colorCount = 16;
 float ditherStrength = 1.0;
 float deditherStrength = 0.5;

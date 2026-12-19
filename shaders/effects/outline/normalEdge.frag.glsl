@@ -1,4 +1,5 @@
 #version 330 core
+in vec4 vertColor;
 out vec4 FragColor;
 in vec2 TexCoords;
 
@@ -45,9 +46,10 @@ void main()
     edge = max(edge, 1.0 - dot(center, down));
 
     float alpha = smoothstep(normalEdgeThreshold, normalEdgeThreshold + 0.15, edge);
-    float fogFactor = clamp(LinearizeDepth(centerDepth) / fogDistance, 0.0, maxFog);
+    float linearDepth = clamp(LinearizeDepth(centerDepth) / fogDistance, 0.0, maxFog);
 
-    FragColor = vec4(0.05, 0.05, 0.05, alpha * innerOutlineMultiplier * (1-fogFactor));
+    FragColor = vec4(0.05, 0.05, 0.05, alpha * innerOutlineMultiplier * (1-linearDepth));
     //FragColor = vec4(vec3(edge), 1.0);
     // FragColor = vec4(vec3(alpha), 1.0);
+    // FragColor = vec4(vec3(linearDepth), 1.0);
 }
