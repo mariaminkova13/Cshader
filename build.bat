@@ -73,4 +73,8 @@ if errorlevel 1 (
     copy /y "%PROJ%opengl.ico" "%PROJ%bin\" >nul
 )
 
+echo Done! Running...
+
+bin\app.exe
+
 endlocal

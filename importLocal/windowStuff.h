@@ -32,6 +32,7 @@
 Shader *outlineShader = nullptr;
 Shader *normalEdgeShader = nullptr;
 Shader *ditherShader = nullptr;
+Shader *deditherShader = nullptr;
 Shader *vignetteShader = nullptr;
 Shader *lightCubeShader = nullptr;
 Shader *vhsShader1 = nullptr;
@@ -227,6 +228,10 @@ void framebuffer_size_callback(GLFWwindow *window, int width, int height)
      glBindTexture(GL_TEXTURE_2D, ditheredTexture);
      glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, lowResWidth, lowResHeight, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
 
+     glBindFramebuffer(GL_FRAMEBUFFER, deditherFBO);
+     glBindTexture(GL_TEXTURE_2D, deditheredTexture);
+     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, lowResWidth, lowResHeight, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
+
      glBindFramebuffer(GL_FRAMEBUFFER, hdrFBO);
      for (unsigned int i = 0; i < 2; i++)
      {
@@ -256,6 +261,9 @@ void framebuffer_size_callback(GLFWwindow *window, int width, int height)
 
      ditherShader->use();
      ditherShader->setVec2("screenResolution", lowResWidth, lowResHeight);
+
+     deditherShader->use();
+     deditherShader->setVec2("screenResolution", lowResWidth, lowResHeight);
 
      outlineShader->use();
      // snap grid stays low-res on purpose: it's what gives the outline its chunky
@@ -478,6 +486,10 @@ void doSettingsWindow()
                glBindTexture(GL_TEXTURE_2D, ditheredTexture);
                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, lowResWidth, lowResHeight, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
 
+               glBindFramebuffer(GL_FRAMEBUFFER, deditherFBO);
+               glBindTexture(GL_TEXTURE_2D, deditheredTexture);
+               glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, lowResWidth, lowResHeight, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
+
                glBindFramebuffer(GL_FRAMEBUFFER, hdrFBO);
                for (unsigned int i = 0; i < 2; i++)
                {
@@ -495,6 +507,9 @@ void doSettingsWindow()
 
                ditherShader->use();
                ditherShader->setVec2("screenResolution", lowResWidth, lowResHeight);
+
+               deditherShader->use();
+               deditherShader->setVec2("screenResolution", lowResWidth, lowResHeight);
 
                // raymarchShader->use();
                // raymarchShader->setVec2("iResolution", lowResWidth, lowResHeight);
@@ -516,6 +531,9 @@ void doSettingsWindow()
      if (ImGui::SliderInt("colorCount", &colorCount, 8, 32)){
           ditherShader->use();
           ditherShader->setInt("colorCount", colorCount);
+
+          deditherShader->use();
+          deditherShader->setInt("colorCount", colorCount);
      }
 
      if (ImGui::SliderFloat("ditherStrength", &ditherStrength, 0.1, 1))
@@ -539,8 +557,8 @@ void doSettingsWindow()
      ImGui::EndDisabled();
 
      if(ImGui::SliderFloat("de-dithering", &deditherStrength, 0, 1)){
-          ditherShader->use();
-          ditherShader->setFloat("deditherStrength", deditherStrength);
+          deditherShader->use();
+          deditherShader->setFloat("deditherStrength", deditherStrength);
      }
 
      if (ImGui::SliderFloat("jitter", &jitter, 0, 0.99))

@@ -17,7 +17,7 @@
 #include <stb_image.h>
 
 unsigned int SCR_WIDTH, SCR_HEIGHT, lowResWidth, lowResHeight;
-int unsigned pixelFBO, pixelColorTexture, pixelDepthTexture, ditherFBO, ditheredTexture, stencilTexture;
+int unsigned pixelFBO, pixelColorTexture, pixelDepthTexture, ditherFBO, deditherFBO, deditheredTexture, ditheredTexture, stencilTexture;
 
 unsigned int paniniFBO, paniniColorTexture, paniniDepthTexture;
 unsigned int pingpongFBO[2], pingpongBuffer[2], hdrFBO, colorBuffers[2], hdrTexture, vhs1Texture, vhs1FBO, vhsSceneFBO;
@@ -92,6 +92,7 @@ int main()
      Shader bloomBlendShader("screen.vert.glsl", "effects/bloom/bloomBlend.frag.glsl");
      vignetteShader = new Shader("screen.vert.glsl", "effects/vig.frag.glsl");
      ditherShader = new Shader("screen.vert.glsl", "effects/dither.frag.glsl");
+     deditherShader = new Shader("screen.vert.glsl", "effects/dedither.frag.glsl");
      outlineShader = new Shader("effects/outline/outline.vert.glsl", "effects/outline/singleColor.frag.glsl");
      normalEdgeShader = new Shader("screen.vert.glsl", "effects/outline/normalEdge.frag.glsl");
      vhsShader1 = new Shader("screen.vert.glsl", "effects/vhs/vhs1.frag.glsl");
@@ -333,6 +334,16 @@ int main()
      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, upscaleFilter);
      glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, ditheredTexture, 0);
 
+     glGenFramebuffers(1, &deditherFBO);
+     glBindFramebuffer(GL_FRAMEBUFFER, deditherFBO);
+
+     glGenTextures(1, &deditheredTexture);
+     glBindTexture(GL_TEXTURE_2D, deditheredTexture);
+     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, lowResWidth, lowResHeight, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
+     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, upscaleFilter);
+     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, upscaleFilter);
+     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, deditheredTexture, 0);
+
      glGenFramebuffers(1, &vhsSceneFBO);
      glBindFramebuffer(GL_FRAMEBUFFER, vhsSceneFBO);
 
@@ -375,8 +386,12 @@ int main()
      ditherShader->setVec2("screenResolution", lowResWidth, lowResHeight);
      ditherShader->setFloat("ditherStrength", ditherStrength);
      ditherShader->setInt("bayerFactor", bayerFactor);
-     ditherShader->setFloat("deditherStrength", deditherStrength);
      ditherShader->setBool("purpDitherStyle", purpDitherStyle);
+
+     deditherShader->use();
+     deditherShader->setInt("colorCount", colorCount);
+     deditherShader->setVec2("screenResolution", lowResWidth, lowResHeight);
+     deditherShader->setFloat("deditherStrength", deditherStrength);
 
      bloomShader.use();
      bloomShader.setInt("screenTexture", 0);
@@ -711,12 +726,20 @@ int main()
           glBindTexture(GL_TEXTURE_2D, paniniColorTexture);
           RenderQuad();
 
+          deditherShader->use();
+          glActiveTexture(GL_TEXTURE0);
+          glBindFramebuffer(GL_FRAMEBUFFER, deditherFBO);
+          glViewport(0, 0, lowResWidth, lowResHeight);
+          glClear(GL_COLOR_BUFFER_BIT);
+          glBindTexture(GL_TEXTURE_2D, ditheredTexture);
+          RenderQuad();
+
           bloomShader.use();
           glActiveTexture(GL_TEXTURE0);
           glBindFramebuffer(GL_FRAMEBUFFER, hdrFBO);
           glViewport(0, 0, lowResWidth, lowResHeight);
           glClear(GL_COLOR_BUFFER_BIT);
-          glBindTexture(GL_TEXTURE_2D, ditheredTexture);
+          glBindTexture(GL_TEXTURE_2D, deditheredTexture);
           RenderQuad();
 
           // blur the bright-pass buffer back and forth across the ping-pong buffers
