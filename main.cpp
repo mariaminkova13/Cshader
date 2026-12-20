@@ -36,6 +36,7 @@ float lastFrame = 0.0f; // Time of last frame
 #include <shaderclass.h>
 #include <shapes.h>
 #include <config.h>
+#include <fade.h>
 //#include <textures.h>
 // #include <models.h> todo wtf how to do this?
 
@@ -88,7 +89,7 @@ int main()
      lightingShader = new Shader("lighting.vert.glsl", "lighting.frag.glsl");
      lightCubeShader = new Shader("lightSource/lightSource.vert.glsl", "lightSource/lightSource.frag.glsl");
      Shader bloomShader("screen.vert.glsl", "effects/bloom/bloom.frag.glsl");
-     Shader gaussBlurShader("screen.vert.glsl", "effects/bloom/blurGauss.frag.glsl");
+     blurShader = new Shader("screen.vert.glsl", "effects/bloom/blurBox.frag.glsl");
      Shader bloomBlendShader("screen.vert.glsl", "effects/bloom/bloomBlend.frag.glsl");
      vignetteShader = new Shader("screen.vert.glsl", "effects/vig.frag.glsl");
      ditherShader = new Shader("screen.vert.glsl", "effects/dither.frag.glsl");
@@ -396,8 +397,9 @@ int main()
      bloomShader.use();
      bloomShader.setInt("screenTexture", 0);
 
-     gaussBlurShader.use();
-     gaussBlurShader.setInt("image", 0);
+     blurShader->use();
+     blurShader->setVec2("screenResolution", lowResWidth, lowResHeight);
+     blurShader->setInt("kernelDistanceMultiplier", kernelDistanceMultiplier);
 
      bloomBlendShader.use();
      bloomBlendShader.setInt("scene", 0);
@@ -742,13 +744,12 @@ int main()
           glBindTexture(GL_TEXTURE_2D, deditheredTexture);
           RenderQuad();
 
-          // blur the bright-pass buffer back and forth across the ping-pong buffers
           bool horizontal = true, first_iteration = true;
-          gaussBlurShader.use();
+          blurShader->use();
           for (unsigned int i = 0; i < bloomBlurIterations; i++)
           {
                glBindFramebuffer(GL_FRAMEBUFFER, pingpongFBO[horizontal]);
-               gaussBlurShader.setInt("horizontal", horizontal);
+               blurShader->setInt("horizontal", horizontal);
                glBindTexture(
                    GL_TEXTURE_2D, first_iteration ? colorBuffers[1] : pingpongBuffer[!horizontal]);
                RenderQuad();

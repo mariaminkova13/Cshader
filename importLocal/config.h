@@ -3,7 +3,9 @@
 #include <shaderclass.h>
 
 // config
-int bloomBlurIterations = 10; // TODO affects performance so much
+int bloomBlurIterations = 10;
+int kernelDistanceMultiplier = 3;
+
 float sceneExposureMultiplier = 1.0;
 unsigned int adjSpeed = 1.0;
 glm::vec2 sceneExposureRange(0.2, 1.5);
@@ -57,3 +59,6 @@ void setupMaterials(){
      lightingShader->setVec3("waxyThing.objectColor", 0.3f, 0.3f, 0.3f);
      lightingShader->setVec4("waxyThing.specularColor", 1.0, 1.0, 0.0, 0.5);
 }
+
+//fade
+int fadeDuration = 1000;

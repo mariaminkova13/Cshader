@@ -35,6 +35,7 @@ Shader *ditherShader = nullptr;
 Shader *deditherShader = nullptr;
 Shader *vignetteShader = nullptr;
 Shader *lightCubeShader = nullptr;
+Shader *blurShader = nullptr;
 Shader *vhsShader1 = nullptr;
 Shader *vhsShader2 = nullptr;
 // Shader *raymarchShader = nullptr;
@@ -264,6 +265,9 @@ void framebuffer_size_callback(GLFWwindow *window, int width, int height)
 
      deditherShader->use();
      deditherShader->setVec2("screenResolution", lowResWidth, lowResHeight);
+
+     blurShader->use();
+     blurShader->setVec2("screenResolution", lowResWidth, lowResHeight);
 
      outlineShader->use();
      // snap grid stays low-res on purpose: it's what gives the outline its chunky
@@ -511,6 +515,9 @@ void doSettingsWindow()
                deditherShader->use();
                deditherShader->setVec2("screenResolution", lowResWidth, lowResHeight);
 
+               blurShader->use();
+               blurShader->setVec2("screenResolution", lowResWidth, lowResHeight);
+
                // raymarchShader->use();
                // raymarchShader->setVec2("iResolution", lowResWidth, lowResHeight);
           }
@@ -653,6 +660,11 @@ if (ImGui::CollapsingHeader("Depth of Field"))
      }
 
      ImGui::SliderInt("bloomBlurIterations", &bloomBlurIterations, 2, 100);
+
+     if (ImGui::SliderInt("kernelDistanceMultiplier", &kernelDistanceMultiplier, 1, 5)){
+          blurShader->use();
+          blurShader->setInt("kernelDistanceMultiplier", kernelDistanceMultiplier);
+     }
 
      if (ImGui::SliderFloat("innerOutlineMultiplier", &innerOutlineMultiplier, 0, 0.5)){
           normalEdgeShader->use();
