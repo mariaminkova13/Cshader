@@ -69,6 +69,8 @@ void makeTexture(const char *path)
 //TODO ssao
 //TODO IGN low step count raymarching (volumetric lighting)
 
+GLint upscaleFilter;
+
 int main()
 {
      srand(time(0));
@@ -226,7 +228,7 @@ int main()
      glEnableVertexAttribArray(1);
      glBindVertexArray(0);
 
-     GLint upscaleFilter = sharpUpscaleEnabled ? GL_NEAREST : GL_LINEAR;
+     upscaleFilter = sharpUpscaleEnabled ? GL_NEAREST : GL_LINEAR;
 
      glGenFramebuffers(1, &pixelFBO);
      glBindFramebuffer(GL_FRAMEBUFFER, pixelFBO);
@@ -509,6 +511,8 @@ int main()
      vhsShader2->setFloat("vhsBlendDistance", vhsBlendDistance);
      vhsShader2->setFloat("vhsMinDistance", vhsMinDistance);
 
+     setupFade();
+
      g_renderFrame = [&]()
      {
           glBindFramebuffer(GL_FRAMEBUFFER, pixelFBO);
@@ -644,6 +648,7 @@ int main()
           }
 
           glDisable(GL_DEPTH_TEST);
+          glEnable(GL_CULL_FACE); //TODO does this work?
 
           unsigned int pixelAttachmentColorOnly[1] = {GL_COLOR_ATTACHMENT0};
           glDrawBuffers(1, pixelAttachmentColorOnly);
@@ -728,12 +733,14 @@ int main()
           glBindTexture(GL_TEXTURE_2D, paniniColorTexture);
           RenderQuad();
 
+          fadeRenderLoop();
+
           deditherShader->use();
           glActiveTexture(GL_TEXTURE0);
           glBindFramebuffer(GL_FRAMEBUFFER, deditherFBO);
           glViewport(0, 0, lowResWidth, lowResHeight);
           glClear(GL_COLOR_BUFFER_BIT);
-          glBindTexture(GL_TEXTURE_2D, ditheredTexture);
+          glBindTexture(GL_TEXTURE_2D, fadeTexture);
           RenderQuad();
 
           bloomShader.use();

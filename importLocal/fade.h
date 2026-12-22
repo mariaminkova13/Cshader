@@ -4,41 +4,96 @@
 using namespace std;
 
 #include <config.h>
+#include <shaderclass.h>
 
-unsigned int stepIn = 0;
-unsigned int stepOut = 0;
 const float colorStepSize = 1 / colorCount;
 const unsigned int waitPerStep = (fadeDuration / (colorCount * 3)) / 2;
 
-void sleep(int ms)
+Shader *fadeShader = nullptr;
+int unsigned fadeTexture, fadeFBO;
+
+void setupFade()
 {
-     this_thread::sleep_for(chrono::milliseconds(ms));
+     fadeShader = new Shader("screen.vert.glsl", "fade.frag.glsl");
+     fadeShader->use();
+     fadeShader->setInt("stepSize", colorStepSize);
+
+     glGenFramebuffers(1, &fadeFBO);
+     glBindFramebuffer(GL_FRAMEBUFFER, fadeFBO);
+
+     glGenTextures(1, &fadeTexture);
+     glBindTexture(GL_TEXTURE_2D, fadeTexture);
+     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, lowResWidth, lowResHeight, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
+     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, upscaleFilter);
+     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, upscaleFilter);
+     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, fadeTexture, 0);
 }
 
-void nextStepOut()
-{
-     stepOut++;
-     sleep(waitPerStep);
-     // apply fade shader (step % 3) to fade buffer. pass the current fade buffer, color step size and target buffer.
-     // update
-     //  if fade buffer == black nextStepIn()
-     nextStepOut();
-}
-
-void nextStepIn()
-{
-     stepIn++;
-     sleep(waitPerStep);
-     // apply fade shader (stepIn % 3) to fade buffer. pass the current fade buffer, color step size and target buffer.
-     // update
-     //  if fade buffer == target buffer return
-     nextStepIn();
+void fadeRenderLoop(){
+     fadeShader->use();
+     glActiveTexture(GL_TEXTURE0);
+     glBindFramebuffer(GL_FRAMEBUFFER, fadeFBO);
+     glViewport(0, 0, lowResWidth, lowResHeight);
+     glClear(GL_COLOR_BUFFER_BIT);
+     glBindTexture(GL_TEXTURE_2D, ditheredTexture);
+     RenderQuad();
 }
 
 void doFade(){
-     // create fade buffer = all black
-     nextStepOut();
+     doingFade = true;
+     fadeOut = true;
+     fadeShader->use();
+     fadeShader->setInt("doingFade", 1);
+     fadeShader->setInt("fadeOut", 1);
 };
 
-//also calculate color step size based on colorCount used in dithering
-//apply dedithering separately after fade
+unsigned int framesSinceStep = 0;
+bool doingFade;
+unsigned int framesBetweenSteps = 60;
+unsigned int fadeStep = 0;
+bool fadeOut;
+
+void everyFrameFadeCheck(){
+     if (doingFade){
+          fadeShader->use();
+          fadeShader->setInt("doingFade", 1);
+
+          framesSinceStep++;
+
+          if (framesSinceStep >= framesBetweenSteps){
+               fadeShader->use();
+               fadeShader->setBool("fadeOut", true);
+               if (fadeOut)
+               {
+                    // if image is black {
+               //      fadeOut = false;
+               //      fadeShader->use();
+               //      fadeShader->setInt("fadeOut", 0);
+               // }
+                    fadeStep++;
+                    fadeShader->use();
+                    fadeShader->setInt("stepMod3", fadeStep % 3);
+               }
+               else {
+                    if (fadeStep == 0) {
+                         doingFade = false;
+                         fadeStep = 0;
+                         framesSinceStep = 0;
+                         return;
+                    }
+
+                    fadeStep--;
+                    fadeShader->use();
+                    fadeShader->setInt("stepMod3", fadeStep % 3);
+               }
+          }
+     }
+
+     else {
+          framesSinceStep = 0;
+          fadeShader->use();
+          fadeShader->setInt("doingFade", 0);
+     }
+}
+
+//todo use deltatime and not frames since
