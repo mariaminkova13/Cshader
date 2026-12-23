@@ -10,9 +10,6 @@ using namespace std;
 #include <shaderclass.h>
 #include <defs.h>
 
-float colorStepSize = 1.0f / colorCount;
-// const unsigned int waitPerStep = (fadeDuration / (colorCount * 3)) / 2;
-
 Shader *fadeShader = nullptr;
 int unsigned fadeTexture, fadeFBO;
 
@@ -20,7 +17,8 @@ void setupFade()
 {
      fadeShader = new Shader("screen.vert.glsl", "fade.frag.glsl");
      fadeShader->use();
-     fadeShader->setFloat("stepSize", colorStepSize);
+     fadeShader->setInt("image", 0);
+     fadeShader->setInt("targetImage", 1);
 
      glGenFramebuffers(1, &fadeFBO);
      glBindFramebuffer(GL_FRAMEBUFFER, fadeFBO);
@@ -33,11 +31,10 @@ void setupFade()
      glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, fadeTexture, 0);
 }
 
-unsigned int framesSinceStep = 0;
-bool doingFade;
-unsigned int framesBetweenSteps = 60;
-unsigned int fadeStep = 0;
-bool fadeOut;
+float msSinceStep = 0.0f;
+bool doingFade = false;
+int fadeStep = 0; // counts up from 0 in both directions
+bool fadeOut = false;
 
 bool isFadeBlack()
 {
@@ -54,50 +51,37 @@ void everyFrameFadeCheck()
 {
      if (doingFade)
      {
-          fadeShader->use();
-          fadeShader->setInt("doingFade", 1);
+          // the dither shader outputs colorCount levels per channel, i.e. colorCount - 1 steps.
+          // each fade step moves one channel by one level
+          const int totalSteps = (colorCount - 1) * 3;
+          const float msPerStep = fadeDuration / 2.0f / totalSteps;
 
-          framesSinceStep++;
+          msSinceStep += deltaTime * 1000.0f;
 
-          if (framesSinceStep < framesBetweenSteps) return;
+          if (msSinceStep >= msPerStep)
+          {
+               // several steps can be due in one frame
+               int stepsDue = (int)(msSinceStep / msPerStep);
+               msSinceStep -= stepsDue * msPerStep;
 
-               fadeShader->use();
-               fadeShader->setBool("fadeOut", true);
-               if (fadeOut)
+               // fadeFBO still holds the previous frame here
+               if (fadeOut && (fadeStep >= totalSteps || (fadeStep > 0 && isFadeBlack())))
                {
-                    if (isFadeBlack()) {
-                         fadeOut = false;
-                         fadeShader->use();
-                         fadeShader->setInt("fadeOut", 0);
-                    }
-                    else {
-                         fadeStep++;
-                    }
-                    fadeShader->use();
-                    fadeShader->setInt("stepNo", fadeStep);
+                    fadeOut = false;
+                    fadeStep = 0;
                }
+               else if (!fadeOut && fadeStep >= totalSteps)
+                    doingFade = false;
                else
-               {
-                    if (fadeStep == 0)
-                    {
-                         doingFade = false;
-                         fadeStep = 0;
-                         framesSinceStep = 0;
-                         return;
-                    }
-
-                    fadeStep--;
-                    fadeShader->use();
-                    fadeShader->setInt("stepMod3", fadeStep % 3);
-               }
+                    fadeStep = std::min(fadeStep + stepsDue, totalSteps);
+          }
      }
 
-     else
-     {
-          framesSinceStep = 0;
-          fadeShader->use();
-          fadeShader->setInt("doingFade", 0);
-     }
+     fadeShader->use();
+     fadeShader->setBool("doingFade", doingFade);
+     fadeShader->setBool("fadeOut", fadeOut);
+     fadeShader->setInt("stepNo", fadeStep);
+     fadeShader->setFloat("stepSize", 1.0f / (colorCount - 1));
 }
 
 void fadeRenderLoop(){
@@ -117,13 +101,9 @@ void fadeRenderLoop(){
 }
 
 void doFade(){
+     if (doingFade) return;
      doingFade = true;
      fadeOut = true;
-     fadeShader->use();
-     fadeShader->setInt("doingFade", 1);
-     fadeShader->setInt("fadeOut", 1);
-     fadeShader->setInt("image", 0);
-     fadeShader->setInt("targetImage", 1);
+     fadeStep = 0;
+     msSinceStep = 0.0f;
 };
-
-//todo use deltatime and not frames since

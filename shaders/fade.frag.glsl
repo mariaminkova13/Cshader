@@ -12,18 +12,12 @@ void main(){
      FragColor = texture(image, TexCoords);
      if (!doingFade) return;
 
-     int stepMod3 = stepNo % 3;
-     FragColor.rgb = vec3(stepSize * floor(stepNo / 3));
+     vec3 levels = vec3(stepNo / 3, (stepNo + 1) / 3, (stepNo + 2) / 3) * stepSize;
 
      if (fadeOut) {
-          if (stepMod3 == 1) FragColor.g = max(FragColor.g - stepSize, 0);
-          else if (stepMod3 == 2) FragColor.r = max(FragColor.r - stepSize, 0);
+          FragColor.rgb = max(FragColor.rgb - levels, 0.0);
      }
-
-     else{
-          vec4 targetColor = texture(targetImage, TexCoords);
-          if (stepMod3 == 0) FragColor.r = FragColor.r = min(FragColor.r + stepSize, targetColor.r);
-          if (stepMod3 == 1) FragColor.g = min(FragColor.g + stepSize, targetColor.g);
-          else if (stepMod3 == 2) FragColor.b = min(FragColor.b + stepSize, targetColor.b);
+     else {
+          FragColor.rgb = min(levels, texture(targetImage, TexCoords).rgb);
      }
 }
