@@ -706,6 +706,8 @@ int main()
           // glBindTexture(GL_TEXTURE_2D, shadowDepthTexture);
           // RenderQuad();
 
+          everyFrameFadeCheck();
+
           // warp everything
           paniniShader->use();
           glBindFramebuffer(GL_FRAMEBUFFER, paniniFBO);

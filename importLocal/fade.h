@@ -2,6 +2,8 @@
 #include <chrono>
 #include <iostream>
 #include <thread>
+#include <algorithm>
+#include <vector>
 using namespace std;
 
 #include <config.h>
@@ -37,6 +39,17 @@ unsigned int framesBetweenSteps = 60;
 unsigned int fadeStep = 0;
 bool fadeOut;
 
+bool isFadeBlack()
+{
+     std::vector<unsigned char> px(lowResWidth * lowResHeight * 3);
+     glBindFramebuffer(GL_READ_FRAMEBUFFER, fadeFBO);
+     glPixelStorei(GL_PACK_ALIGNMENT, 1); // RGB rows may not be 4-byte
+         glReadPixels(0, 0, lowResWidth, lowResHeight, GL_RGB,
+                      GL_UNSIGNED_BYTE, px.data());
+     return std::all_of(px.begin(), px.end(), [](unsigned char c)
+                        { return c == 0; });
+}
+
 void everyFrameFadeCheck()
 {
      if (doingFade)
@@ -46,20 +59,22 @@ void everyFrameFadeCheck()
 
           framesSinceStep++;
 
-          if (framesSinceStep >= framesBetweenSteps)
-          {
+          if (framesSinceStep < framesBetweenSteps) return;
+
                fadeShader->use();
                fadeShader->setBool("fadeOut", true);
                if (fadeOut)
                {
-                    // if image is black {
-                    //      fadeOut = false;
-                    //      fadeShader->use();
-                    //      fadeShader->setInt("fadeOut", 0);
-                    // }
-                    fadeStep++;
+                    if (isFadeBlack()) {
+                         fadeOut = false;
+                         fadeShader->use();
+                         fadeShader->setInt("fadeOut", 0);
+                    }
+                    else {
+                         fadeStep++;
+                    }
                     fadeShader->use();
-                    fadeShader->setInt("stepMod3", fadeStep % 3);
+                    fadeShader->setInt("stepNo", fadeStep);
                }
                else
                {
@@ -75,7 +90,6 @@ void everyFrameFadeCheck()
                     fadeShader->use();
                     fadeShader->setInt("stepMod3", fadeStep % 3);
                }
-          }
      }
 
      else

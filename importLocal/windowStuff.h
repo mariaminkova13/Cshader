@@ -222,6 +222,10 @@ void framebuffer_size_callback(GLFWwindow *window, int width, int height)
      glBindTexture(GL_TEXTURE_2D, ditheredTexture);
      glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, lowResWidth, lowResHeight, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
 
+     glBindFramebuffer(GL_FRAMEBUFFER, fadeFBO);
+     glBindTexture(GL_TEXTURE_2D, fadeTexture);
+     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, lowResWidth, lowResHeight, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
+
      glBindFramebuffer(GL_FRAMEBUFFER, deditherFBO);
      glBindTexture(GL_TEXTURE_2D, deditheredTexture);
      glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, lowResWidth, lowResHeight, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
@@ -239,7 +243,6 @@ void framebuffer_size_callback(GLFWwindow *window, int width, int height)
           glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, lowResWidth, lowResHeight, 0, GL_RGBA, GL_FLOAT, NULL);
      }
 
-     // vhs pass buffers are full-res
      glBindFramebuffer(GL_FRAMEBUFFER, vhsSceneFBO);
      glBindTexture(GL_TEXTURE_2D, hdrTexture);
      glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, SCR_WIDTH, SCR_HEIGHT, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
@@ -483,6 +486,10 @@ void doSettingsWindow()
 
                glBindFramebuffer(GL_FRAMEBUFFER, ditherFBO);
                glBindTexture(GL_TEXTURE_2D, ditheredTexture);
+               glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, lowResWidth, lowResHeight, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
+
+               glBindFramebuffer(GL_FRAMEBUFFER, fadeFBO);
+               glBindTexture(GL_TEXTURE_2D, fadeTexture);
                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, lowResWidth, lowResHeight, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
 
                glBindFramebuffer(GL_FRAMEBUFFER, deditherFBO);
