@@ -71,10 +71,9 @@ if errorlevel 1 (
     xcopy /E /I /Y "%PROJ%shaders" "%PROJ%bin\shaders" >nul
     xcopy /E /I /Y "%PROJ%sound" "%PROJ%bin\sound" >nul
     copy /y "%PROJ%opengl.ico" "%PROJ%bin\" >nul
+
+    echo Done! Running...
+    bin\app.exe
 )
-
-echo Done! Running...
-
-bin\app.exe
 
 endlocal

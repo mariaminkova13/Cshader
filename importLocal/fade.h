@@ -1,3 +1,4 @@
+#pragma once
 #include <chrono>
 #include <iostream>
 #include <thread>
@@ -5,9 +6,10 @@ using namespace std;
 
 #include <config.h>
 #include <shaderclass.h>
+#include <defs.h>
 
-const float colorStepSize = 1 / colorCount;
-const unsigned int waitPerStep = (fadeDuration / (colorCount * 3)) / 2;
+float colorStepSize = 1.0f / colorCount;
+// const unsigned int waitPerStep = (fadeDuration / (colorCount * 3)) / 2;
 
 Shader *fadeShader = nullptr;
 int unsigned fadeTexture, fadeFBO;
@@ -16,7 +18,7 @@ void setupFade()
 {
      fadeShader = new Shader("screen.vert.glsl", "fade.frag.glsl");
      fadeShader->use();
-     fadeShader->setInt("stepSize", colorStepSize);
+     fadeShader->setFloat("stepSize", colorStepSize);
 
      glGenFramebuffers(1, &fadeFBO);
      glBindFramebuffer(GL_FRAMEBUFFER, fadeFBO);
@@ -29,53 +31,40 @@ void setupFade()
      glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, fadeTexture, 0);
 }
 
-void fadeRenderLoop(){
-     fadeShader->use();
-     glActiveTexture(GL_TEXTURE0);
-     glBindFramebuffer(GL_FRAMEBUFFER, fadeFBO);
-     glViewport(0, 0, lowResWidth, lowResHeight);
-     glClear(GL_COLOR_BUFFER_BIT);
-     glBindTexture(GL_TEXTURE_2D, ditheredTexture);
-     RenderQuad();
-}
-
-void doFade(){
-     doingFade = true;
-     fadeOut = true;
-     fadeShader->use();
-     fadeShader->setInt("doingFade", 1);
-     fadeShader->setInt("fadeOut", 1);
-};
-
 unsigned int framesSinceStep = 0;
 bool doingFade;
 unsigned int framesBetweenSteps = 60;
 unsigned int fadeStep = 0;
 bool fadeOut;
 
-void everyFrameFadeCheck(){
-     if (doingFade){
+void everyFrameFadeCheck()
+{
+     if (doingFade)
+     {
           fadeShader->use();
           fadeShader->setInt("doingFade", 1);
 
           framesSinceStep++;
 
-          if (framesSinceStep >= framesBetweenSteps){
+          if (framesSinceStep >= framesBetweenSteps)
+          {
                fadeShader->use();
                fadeShader->setBool("fadeOut", true);
                if (fadeOut)
                {
                     // if image is black {
-               //      fadeOut = false;
-               //      fadeShader->use();
-               //      fadeShader->setInt("fadeOut", 0);
-               // }
+                    //      fadeOut = false;
+                    //      fadeShader->use();
+                    //      fadeShader->setInt("fadeOut", 0);
+                    // }
                     fadeStep++;
                     fadeShader->use();
                     fadeShader->setInt("stepMod3", fadeStep % 3);
                }
-               else {
-                    if (fadeStep == 0) {
+               else
+               {
+                    if (fadeStep == 0)
+                    {
                          doingFade = false;
                          fadeStep = 0;
                          framesSinceStep = 0;
@@ -89,11 +78,38 @@ void everyFrameFadeCheck(){
           }
      }
 
-     else {
+     else
+     {
           framesSinceStep = 0;
           fadeShader->use();
           fadeShader->setInt("doingFade", 0);
      }
 }
+
+void fadeRenderLoop(){
+     everyFrameFadeCheck();
+
+     fadeShader->use();
+     glBindFramebuffer(GL_FRAMEBUFFER, fadeFBO);
+     glViewport(0, 0, lowResWidth, lowResHeight);
+     glClear(GL_COLOR_BUFFER_BIT);
+
+     glActiveTexture(GL_TEXTURE0);
+     glBindTexture(GL_TEXTURE_2D, ditheredTexture);
+     glActiveTexture(GL_TEXTURE1);
+     glBindTexture(GL_TEXTURE_2D, ditheredTexture);
+     glActiveTexture(GL_TEXTURE0);
+     RenderQuad();
+}
+
+void doFade(){
+     doingFade = true;
+     fadeOut = true;
+     fadeShader->use();
+     fadeShader->setInt("doingFade", 1);
+     fadeShader->setInt("fadeOut", 1);
+     fadeShader->setInt("image", 0);
+     fadeShader->setInt("targetImage", 1);
+};
 
 //todo use deltatime and not frames since

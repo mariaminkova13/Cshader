@@ -37,15 +37,9 @@ float lastFrame = 0.0f; // Time of last frame
 #include <shapes.h>
 #include <config.h>
 #include <fade.h>
+#include <defs.h>
 //#include <textures.h>
 // #include <models.h> todo wtf how to do this?
-
-unsigned int quadVAO;
-void RenderQuad()
-{
-     glBindVertexArray(quadVAO);
-     glDrawArrays(GL_TRIANGLES, 0, 6);
-}
 
 glm::vec3 lightPos(1.2f, 1.0f, 2.0f);
 
@@ -69,7 +63,6 @@ void makeTexture(const char *path)
 //TODO ssao
 //TODO IGN low step count raymarching (volumetric lighting)
 
-GLint upscaleFilter;
 
 int main()
 {
@@ -415,7 +408,7 @@ int main()
      {
           glBindTexture(GL_TEXTURE_2D, colorBuffers[i]);
           glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, lowResWidth, lowResHeight, 0, GL_RGBA, GL_FLOAT, NULL);
-          GLint upscaleFilter = (i == 0 && sharpUpscaleEnabled) ? GL_NEAREST : GL_LINEAR;
+          upscaleFilter = (i == 0 && sharpUpscaleEnabled) ? GL_NEAREST : GL_LINEAR;
           glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, upscaleFilter);
           glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, upscaleFilter);
           glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);

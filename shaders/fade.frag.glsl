@@ -6,6 +6,7 @@ uniform int stepMod3;
 uniform sampler2D targetImage;
 uniform int stepSize;
 uniform bool fadeOut;
+uniform bool doingFade;
 
 void main(){
      FragColor = texture(image, TexCoords);
@@ -19,7 +20,7 @@ void main(){
 
      else{
           vec4 targetColor = texture(targetImage, TexCoords);
-          if (stepMod3 == 0) FragColor.r = FragColor.b = min(FragColor.r + stepSize, targetColor.r);
+          if (stepMod3 == 0) FragColor.r = FragColor.r = min(FragColor.r + stepSize, targetColor.r);
           else if (stepMod3 == 1) FragColor.g = min(FragColor.g + stepSize, targetColor.g);
           else if (stepMod3 == 2) FragColor.b = min(FragColor.b + stepSize, targetColor.b);
      }

@@ -26,22 +26,8 @@
 #include <camera.h>
 #include <config.h>
 #include <shaderclass.h>
-
-// constructed after GL context init (see main()); functions in this header
-// that reference lightingShader run after that point, e.g. via doImGui()
-Shader *outlineShader = nullptr;
-Shader *normalEdgeShader = nullptr;
-Shader *ditherShader = nullptr;
-Shader *deditherShader = nullptr;
-Shader *vignetteShader = nullptr;
-Shader *lightCubeShader = nullptr;
-Shader *blurShader = nullptr;
-Shader *vhsShader1 = nullptr;
-Shader *vhsShader2 = nullptr;
-// Shader *raymarchShader = nullptr;
-Shader *paniniShader = nullptr;
-// Shader *shadowDepthShader = nullptr;
-Shader *depthEdgeShader = nullptr;
+#include <fade.h>
+#include <defs.h>
 
 bool firstMouse = true;
 
@@ -125,8 +111,8 @@ void playRandomSongNow()
 
      mciSendStringW(L"close bgmusic", NULL, 0, NULL);
 
-     // use the wide MCI API with the path's native wstring so non-ASCII filenames
-     // reach MCI unmodified instead of being downgraded to the ANSI codepage
+     // // use the wide MCI API with the path's native wstring so non-ASCII filenames
+     // // reach MCI unmodified instead of being downgraded to the ANSI codepage
      std::wstring openCommand = L"open \"" + currentSongPath.wstring() + L"\" type mpegvideo alias bgmusic";
      DWORD openResult = mciSendStringW(openCommand.c_str(), NULL, 0, NULL);
      if (openResult != 0)
@@ -147,15 +133,17 @@ void playRandomSongNow()
      prevSongPath = currentSongPath;
 }
 
+// custom window message: tells the main thread to start the next song
+#define WM_PLAY_SONG (WM_APP + 1)
+
 void playRandomSong()
 {
      songName = "[none]";
      int delaySeconds = (rand() % 5) + 1;
      std::thread([delaySeconds]()
      {
-          srand(time(0));
           std::this_thread::sleep_for(std::chrono::seconds(delaySeconds));
-          playRandomSongNow(); 
+          PostMessage(hwnd, WM_PLAY_SONG, 0, 0);
      }).detach();
 }
 
@@ -195,6 +183,11 @@ WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                playRandomSong();
           }
           break;
+     case WM_PLAY_SONG:
+     {
+          playRandomSongNow();
+          return 0;
+     }
      }
      return CallWindowProc(g_prevWndProc, hwnd, msg, wParam, lParam);
 }
@@ -452,6 +445,8 @@ void initImGui(){
      ImGui::GetStyle().Alpha = 0.8f;
 }
 
+static bool musicPaused = false;
+
 void doSettingsWindow()
 {
     ImGui::Begin("Settings...", NULL, setting_window_flags);
@@ -523,7 +518,7 @@ void doSettingsWindow()
           }
 
      if (ImGui::Checkbox("Sharp Upscale", &sharpUpscaleEnabled)){
-          GLint upscaleFilter = sharpUpscaleEnabled ? GL_NEAREST : GL_LINEAR;
+          upscaleFilter = sharpUpscaleEnabled ? GL_NEAREST : GL_LINEAR;
 
           glBindTexture(GL_TEXTURE_2D, paniniColorTexture);
           glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, lowResWidth, lowResHeight, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
@@ -672,6 +667,13 @@ if (ImGui::CollapsingHeader("Depth of Field"))
      }
 
      ImGui::Checkbox("worldOutline", &worldOutline);
+
+     if (ImGui::Button("doFade")) doFade();
+     if (ImGui::Button(musicPaused ? "resume music###music" : "pause music###music"))
+     {
+          const wchar_t *cmd = musicPaused ? L"play bgmusic notify" : L"pause bgmusic";
+          if (mciSendStringW(cmd, NULL, 0, hwnd) == 0) musicPaused = !musicPaused;
+     }
 
      // update rect
      ImVec2 settingsPos = ImGui::GetWindowPos();
