@@ -15,6 +15,7 @@ int unsigned fadeTexture, fadeFBO;
 void setupFade()
 {
      colorStepSize = 1.0f / colorCount;
+     msPerStep = fadeDuration / (colorCount * 3 * 2);
 
      fadeShader = new Shader("screen.vert.glsl", "fade.frag.glsl");
      fadeShader->use();
@@ -47,8 +48,6 @@ bool isFadeBlack()
      return std::all_of(px.begin(), px.end(), [](unsigned char c)
                         { return c == 0; });
 }
-
-float msPerStep = (fadeDuration / (colorCount * 3)) / 2;
 
 void everyFrameFadeCheck()
 {

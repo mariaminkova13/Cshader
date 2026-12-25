@@ -541,6 +541,7 @@ void doSettingsWindow()
           ditherShader->use();
           ditherShader->setInt("colorCount", colorCount);
 
+          msPerStep = fadeDuration / (colorCount * 3 * 2);
           colorStepSize = 1.0f / colorCount;
           fadeShader->use();
           fadeShader->setFloat("stepSize", colorStepSize);
@@ -680,6 +681,11 @@ if (ImGui::CollapsingHeader("Depth of Field"))
      ImGui::Checkbox("worldOutline", &worldOutline);
 
      if (ImGui::Button("doFade")) doFade();
+
+     if (ImGui::SliderInt("fadeDuration", &fadeDuration, 500, 10000)){
+          msPerStep = fadeDuration / (colorCount * 3 * 2);
+     };
+
      if (ImGui::Button(musicPaused ? "resume music###music" : "pause music###music"))
      {
           const wchar_t *cmd = musicPaused ? L"play bgmusic notify" : L"pause bgmusic";

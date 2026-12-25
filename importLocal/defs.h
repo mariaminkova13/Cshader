@@ -24,8 +24,10 @@ unsigned int quadVAO;
 GLint upscaleFilter;
 
 float colorStepSize;
+float msPerStep;
 
-void RenderQuad()
+    void
+    RenderQuad()
 {
      glBindVertexArray(quadVAO);
      glDrawArrays(GL_TRIANGLES, 0, 6);
