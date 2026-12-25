@@ -537,9 +537,13 @@ void doSettingsWindow()
           glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, upscaleFilter);
      }
 
-     if (ImGui::SliderInt("colorCount", &colorCount, 8, 32)){
+     if (ImGui::SliderInt("colorCount", &colorCount, 4, 32)){
           ditherShader->use();
           ditherShader->setInt("colorCount", colorCount);
+
+          colorStepSize = 1.0f / colorCount;
+          fadeShader->use();
+          fadeShader->setFloat("stepSize", colorStepSize);
 
           deditherShader->use();
           deditherShader->setInt("colorCount", colorCount);

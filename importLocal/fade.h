@@ -9,13 +9,13 @@ using namespace std;
 #include <shaderclass.h>
 #include <defs.h>
 
-float colorStepSize = 1.0f / colorCount;
-
 Shader *fadeShader = nullptr;
 int unsigned fadeTexture, fadeFBO;
 
 void setupFade()
 {
+     colorStepSize = 1.0f / colorCount;
+
      fadeShader = new Shader("screen.vert.glsl", "fade.frag.glsl");
      fadeShader->use();
      fadeShader->setFloat("stepSize", colorStepSize);
@@ -58,8 +58,6 @@ void everyFrameFadeCheck()
           fadeShader->setInt("doingFade", 1);
           msSinceStep += deltaTime * 1000.0f;
 
-          //std::cout << "frame check since Step: " << msSinceStep << " per step: " << msPerStep << std::endl;
-
           if (msSinceStep < msPerStep) return;
 
           int stepsDue = (int)(msSinceStep / msPerStep);
@@ -68,7 +66,6 @@ void everyFrameFadeCheck()
 
           if (fadeOut)
           {
-               std::cout << "frame check - doing fade out step " << fadeStep << std::endl;
                fadeShader->use();
                fadeShader->setBool("fadeOut", true);
                fadeShader->setInt("stepNo", fadeStep);
@@ -83,7 +80,6 @@ void everyFrameFadeCheck()
           }
           else
           {
-               std::cout << "frame check - doing fade in step " << fadeStep << std::endl;
                fadeShader->use();
                fadeShader->setInt("stepNo", fadeStep);
                fadeShader->setBool("fadeOut", false);
@@ -129,7 +125,6 @@ void fadeRenderLoop()
 void doFade()
 {
      if (doingFade) return;
-     std::cout << "Button doFade clicked! " << fadeStep << std::endl;
      doingFade = true;
      fadeStep = 0;
      fadeOut = true;

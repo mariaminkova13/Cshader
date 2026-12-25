@@ -60,4 +60,4 @@ void setupMaterials(){
      lightingShader->setVec4("waxyThing.specularColor", 1.0, 1.0, 0.0, 0.5);
 }
 
-int fadeDuration = 2000;
+int fadeDuration = 10000;
