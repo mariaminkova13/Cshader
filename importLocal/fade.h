@@ -1,5 +1,4 @@
 #pragma once
-#include <chrono>
 #include <iostream>
 #include <thread>
 #include <algorithm>
@@ -10,6 +9,8 @@ using namespace std;
 #include <shaderclass.h>
 #include <defs.h>
 
+float colorStepSize = 1.0f / colorCount;
+
 Shader *fadeShader = nullptr;
 int unsigned fadeTexture, fadeFBO;
 
@@ -17,6 +18,7 @@ void setupFade()
 {
      fadeShader = new Shader("screen.vert.glsl", "fade.frag.glsl");
      fadeShader->use();
+     fadeShader->setFloat("stepSize", colorStepSize);
      fadeShader->setInt("image", 0);
      fadeShader->setInt("targetImage", 1);
 
@@ -41,69 +43,100 @@ bool isFadeBlack()
      std::vector<unsigned char> px(lowResWidth * lowResHeight * 3);
      glBindFramebuffer(GL_READ_FRAMEBUFFER, fadeFBO);
      glPixelStorei(GL_PACK_ALIGNMENT, 1); // RGB rows may not be 4-byte
-         glReadPixels(0, 0, lowResWidth, lowResHeight, GL_RGB,
-                      GL_UNSIGNED_BYTE, px.data());
+     glReadPixels(0, 0, lowResWidth, lowResHeight, GL_RGB, GL_UNSIGNED_BYTE, px.data());
      return std::all_of(px.begin(), px.end(), [](unsigned char c)
                         { return c == 0; });
 }
+
+float msPerStep = (fadeDuration / (colorCount * 3)) / 2;
 
 void everyFrameFadeCheck()
 {
      if (doingFade)
      {
-          // the dither shader outputs colorCount levels per channel, i.e. colorCount - 1 steps.
-          // each fade step moves one channel by one level
-          const int totalSteps = (colorCount - 1) * 3;
-          const float msPerStep = fadeDuration / 2.0f / totalSteps;
-
+          fadeShader->use();
+          fadeShader->setInt("doingFade", 1);
           msSinceStep += deltaTime * 1000.0f;
 
-          if (msSinceStep >= msPerStep)
-          {
-               // several steps can be due in one frame
-               int stepsDue = (int)(msSinceStep / msPerStep);
-               msSinceStep -= stepsDue * msPerStep;
+          //std::cout << "frame check since Step: " << msSinceStep << " per step: " << msPerStep << std::endl;
 
-               // fadeFBO still holds the previous frame here
-               if (fadeOut && (fadeStep >= totalSteps || (fadeStep > 0 && isFadeBlack())))
+          if (msSinceStep < msPerStep) return;
+
+          int stepsDue = (int)(msSinceStep / msPerStep);
+          msSinceStep -= stepsDue * msPerStep;
+          fadeStep += stepsDue;
+
+          if (fadeOut)
+          {
+               std::cout << "frame check - doing fade out step " << fadeStep << std::endl;
+               fadeShader->use();
+               fadeShader->setBool("fadeOut", true);
+               fadeShader->setInt("stepNo", fadeStep);
+               if (isFadeBlack())
                {
                     fadeOut = false;
                     fadeStep = 0;
+                    fadeShader->use();
+                    fadeShader->setBool("fadeOut", false);
+                    fadeShader->setInt("stepNo", 0);
                }
-               else if (!fadeOut && fadeStep >= totalSteps)
-                    doingFade = false;
-               else
-                    fadeStep = std::min(fadeStep + stepsDue, totalSteps);
+          }
+          else
+          {
+               std::cout << "frame check - doing fade in step " << fadeStep << std::endl;
+               fadeShader->use();
+               fadeShader->setInt("stepNo", fadeStep);
+               fadeShader->setBool("fadeOut", false);
           }
      }
 
-     fadeShader->use();
-     fadeShader->setBool("doingFade", doingFade);
-     fadeShader->setBool("fadeOut", fadeOut);
-     fadeShader->setInt("stepNo", fadeStep);
-     fadeShader->setFloat("stepSize", 1.0f / (colorCount - 1));
+     else
+     {
+          msSinceStep = 0;
+          fadeShader->use();
+          fadeShader->setInt("doingFade", 0);
+     }
+
+     if (doingFade && !fadeOut && fadeStep >= colorCount * 3){
+          doingFade = false;
+          fadeShader->use();
+          fadeShader->setInt("doingFade", 0);
+          fadeShader->setInt("stepNo", 0);
+          fadeStep = 0;
+          msSinceStep = 0;
+     }
 }
 
-void fadeRenderLoop(){
+void fadeRenderLoop()
+{
      everyFrameFadeCheck();
 
      fadeShader->use();
      glBindFramebuffer(GL_FRAMEBUFFER, fadeFBO);
      glViewport(0, 0, lowResWidth, lowResHeight);
-     glClear(GL_COLOR_BUFFER_BIT);
 
      glActiveTexture(GL_TEXTURE0);
      glBindTexture(GL_TEXTURE_2D, ditheredTexture);
      glActiveTexture(GL_TEXTURE1);
      glBindTexture(GL_TEXTURE_2D, ditheredTexture);
      glActiveTexture(GL_TEXTURE0);
+
+     glClear(GL_COLOR_BUFFER_BIT);
+
      RenderQuad();
 }
 
-void doFade(){
+void doFade()
+{
      if (doingFade) return;
+     std::cout << "Button doFade clicked! " << fadeStep << std::endl;
      doingFade = true;
-     fadeOut = true;
      fadeStep = 0;
-     msSinceStep = 0.0f;
+     fadeOut = true;
+     fadeShader->use();
+     fadeShader->setInt("doingFade", 1);
+     fadeShader->setBool("fadeOut", true);
+     fadeShader->setInt("image", 0);
+     fadeShader->setInt("targetImage", 1);
+     fadeShader->setInt("stepNo", 0);
 };
