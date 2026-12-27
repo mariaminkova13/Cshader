@@ -61,3 +61,5 @@ void setupMaterials(){
 }
 
 int fadeDuration = 10000;
+
+int fadeMode = 1;

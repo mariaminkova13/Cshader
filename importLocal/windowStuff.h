@@ -680,11 +680,20 @@ if (ImGui::CollapsingHeader("Depth of Field"))
 
      ImGui::Checkbox("worldOutline", &worldOutline);
 
-     if (ImGui::Button("doFade")) doFade();
+     if (ImGui::CollapsingHeader("Fade")){
+          if (ImGui::Button("doFade")) doFade();
 
-     if (ImGui::SliderInt("fadeDuration", &fadeDuration, 500, 10000)){
-          msPerStep = fadeDuration / (colorCount * 3 * 2);
-     };
+          if (ImGui::SliderInt("fadeDuration", &fadeDuration, 500, 10000))
+          {
+               msPerStep = fadeDuration / (colorCount * 3 * 2);
+          };
+
+          if (ImGui::SliderInt("fadeMode", &fadeMode, 0, 1))
+          {
+               fadeShader->use();
+               fadeShader->setInt("fadeMode", fadeMode);
+          }
+     }
 
      if (ImGui::Button(musicPaused ? "resume music###music" : "pause music###music"))
      {

@@ -81,7 +81,7 @@ int main()
           glEnable(GL_STENCIL_TEST);
      }
 
-     lightingShader = new Shader("lighting.vert.glsl", "lighting.frag.glsl");
+     lightingShader = new Shader("lighting.vert.glsl", "lighting/lighting.frag.glsl");
      lightCubeShader = new Shader("lightSource/lightSource.vert.glsl", "lightSource/lightSource.frag.glsl");
      Shader bloomShader("screen.vert.glsl", "effects/bloom/bloom.frag.glsl");
      blurShader = new Shader("screen.vert.glsl", "effects/bloom/blurBox.frag.glsl");

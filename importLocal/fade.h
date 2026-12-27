@@ -22,6 +22,7 @@ void setupFade()
      fadeShader->setFloat("stepSize", colorStepSize);
      fadeShader->setInt("image", 0);
      fadeShader->setInt("targetImage", 1);
+     fadeShader->setInt("fadeMode", fadeMode);
 
      glGenFramebuffers(1, &fadeFBO);
      glBindFramebuffer(GL_FRAMEBUFFER, fadeFBO);
