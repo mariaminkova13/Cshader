@@ -20,7 +20,7 @@ unsigned int SCR_WIDTH, SCR_HEIGHT, lowResWidth, lowResHeight;
 int unsigned pixelFBO, pixelColorTexture, pixelDepthTexture, ditherFBO, deditherFBO, deditheredTexture, ditheredTexture, stencilTexture;
 
 unsigned int paniniFBO, paniniColorTexture, paniniDepthTexture;
-unsigned int pingpongFBO[2], pingpongBuffer[2], hdrFBO, colorBuffers[2], hdrTexture, vhs1Texture, vhs1FBO, vhsSceneFBO;
+unsigned int pingpongFBO[2], pingpongBuffer[2], bloomFBO, colorBuffers[2], bloomTexture, vhs1Texture, vhs1FBO, vhsSceneFBO;
 unsigned int normalTexture;
 // unsigned int raymarchFBO, raymarchColorTexture;
 // unsigned int shadowFBO, shadowDepthTexture;
@@ -347,12 +347,12 @@ int main()
      glGenFramebuffers(1, &vhsSceneFBO);
      glBindFramebuffer(GL_FRAMEBUFFER, vhsSceneFBO);
 
-     glGenTextures(1, &hdrTexture);
-     glBindTexture(GL_TEXTURE_2D, hdrTexture);
+     glGenTextures(1, &bloomTexture);
+     glBindTexture(GL_TEXTURE_2D, bloomTexture);
      glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, SCR_WIDTH, SCR_HEIGHT, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, upscaleFilter);
      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, upscaleFilter);
-     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, hdrTexture, 0);
+     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, bloomTexture, 0);
 
      glGenFramebuffers(1, &vhs1FBO);
      glBindFramebuffer(GL_FRAMEBUFFER, vhs1FBO);
@@ -405,8 +405,8 @@ int main()
      bloomBlendShader.setInt("bloomBlur", 1);
 
      // bloom: floating point framebuffer to hold the scene color + bright-pass extraction
-     glGenFramebuffers(1, &hdrFBO);
-     glBindFramebuffer(GL_FRAMEBUFFER, hdrFBO);
+     glGenFramebuffers(1, &bloomFBO);
+     glBindFramebuffer(GL_FRAMEBUFFER, bloomFBO);
      glGenTextures(2, colorBuffers);
      for (unsigned int i = 0; i < 2; i++)
      {
@@ -742,7 +742,7 @@ int main()
 
           bloomShader.use();
           glActiveTexture(GL_TEXTURE0);
-          glBindFramebuffer(GL_FRAMEBUFFER, hdrFBO);
+          glBindFramebuffer(GL_FRAMEBUFFER, bloomFBO);
           glViewport(0, 0, lowResWidth, lowResHeight);
           glClear(GL_COLOR_BUFFER_BIT);
           glBindTexture(GL_TEXTURE_2D, deditheredTexture);
@@ -792,7 +792,7 @@ int main()
           {
                vhsShader1->use();
                glActiveTexture(GL_TEXTURE0);
-               glBindTexture(GL_TEXTURE_2D, hdrTexture);
+               glBindTexture(GL_TEXTURE_2D, bloomTexture);
                glActiveTexture(GL_TEXTURE1);
                // warped depth
                glBindTexture(GL_TEXTURE_2D, paniniDepthTexture);

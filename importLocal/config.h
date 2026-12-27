@@ -38,7 +38,7 @@ float vhsBlendDistance = 20.0;
 
 float innerOutlineMultiplier = 0.25;
 
-float pixelScale = 2;
+int pixelScale = 2;
 bool sharpUpscaleEnabled = true;
 bool doVHS = false;
 

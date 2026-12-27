@@ -230,7 +230,7 @@ void framebuffer_size_callback(GLFWwindow *window, int width, int height)
      glBindTexture(GL_TEXTURE_2D, deditheredTexture);
      glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, lowResWidth, lowResHeight, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
 
-     glBindFramebuffer(GL_FRAMEBUFFER, hdrFBO);
+     glBindFramebuffer(GL_FRAMEBUFFER, bloomFBO);
      for (unsigned int i = 0; i < 2; i++)
      {
           glBindTexture(GL_TEXTURE_2D, colorBuffers[i]);
@@ -244,7 +244,7 @@ void framebuffer_size_callback(GLFWwindow *window, int width, int height)
      }
 
      glBindFramebuffer(GL_FRAMEBUFFER, vhsSceneFBO);
-     glBindTexture(GL_TEXTURE_2D, hdrTexture);
+     glBindTexture(GL_TEXTURE_2D, bloomTexture);
      glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, SCR_WIDTH, SCR_HEIGHT, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
 
      glBindFramebuffer(GL_FRAMEBUFFER, vhs1FBO);
@@ -470,7 +470,7 @@ void doSettingsWindow()
      }
 
      if (ImGui::CollapsingHeader("Compression")){
-          if (ImGui::SliderFloat("pixelScale", &pixelScale, 2, 5))
+          if (ImGui::SliderInt("pixelScale", &pixelScale, 2, 5))
           {
                lowResWidth = SCR_WIDTH / pixelScale;
                lowResHeight = SCR_HEIGHT / pixelScale;
@@ -498,7 +498,7 @@ void doSettingsWindow()
                glBindTexture(GL_TEXTURE_2D, deditheredTexture);
                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, lowResWidth, lowResHeight, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
 
-               glBindFramebuffer(GL_FRAMEBUFFER, hdrFBO);
+               glBindFramebuffer(GL_FRAMEBUFFER, bloomFBO);
                for (unsigned int i = 0; i < 2; i++)
                {
                     glBindTexture(GL_TEXTURE_2D, colorBuffers[i]);

@@ -11,3 +11,4 @@ surface-stable fractal dithering, with square pixel clusters and not dots, tweak
 different dithering textures like https://www.artstation.com/marketplace/p/0klqx/dithering-shader-unreal-engine-5, cutscenes in https://www.youtube.com/watch?v=jvyRg6XJHfE
 use textureSize(image) instead of screenResolution??
 outlines seen through light source
+make bloom able to be very strong without diluting and without too much performance cost
