@@ -550,7 +550,7 @@ void doSettingsWindow()
           deditherShader->setInt("colorCount", colorCount);
      }
 
-     if (ImGui::SliderFloat("ditherStrength", &ditherStrength, 0.1, 1))
+     if (ImGui::SliderFloat("ditherStrength", &ditherStrength, 0, 1))
      {
           ditherShader->use();
           ditherShader->setFloat("ditherStrength", ditherStrength);
