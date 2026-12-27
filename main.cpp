@@ -70,8 +70,12 @@ int main()
 
      initGlfw();
      initImGui();
-     setWindowRounding();
-     setIcon();
+
+     #ifdef _WIN32
+          setWindowRounding();
+          setIcon();
+     #endif
+
      playRandomSong();
     //makeTextures();
 

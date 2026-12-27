@@ -383,8 +383,8 @@ void mouse_callback(GLFWwindow *window, double xposIn, double yposIn)
 int initGlfw()
 {
      glfwInit();
-     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
-     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 6);
+     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
+     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
      glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
 
      // glfw window creation
@@ -429,10 +429,12 @@ void initImGui(){
      IMGUI_CHECKVERSION();
      ImGui::CreateContext();
      ImGui_ImplGlfw_InitForOpenGL(window, true);
-     ImGui_ImplOpenGL3_Init("#version 460");
+     ImGui_ImplOpenGL3_Init("#version 330");
 
      ImGuiIO &io = ImGui::GetIO();
-     io.FontDefault = io.Fonts->AddFontFromFileTTF("C:\\Windows\\Fonts\\consola.ttf", 18.0f);
+     #ifdef _WIN32
+          io.FontDefault = io.Fonts->AddFontFromFileTTF("C:\\Windows\\Fonts\\consola.ttf", 18.0f);
+     #endif
 
      ImGui::StyleColorsClassic();
      ImGui::GetStyle().WindowRounding = 2.5f;
