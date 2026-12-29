@@ -38,6 +38,7 @@ float lastFrame = 0.0f; // Time of last frame
 #include <config.h>
 #include <fade.h>
 #include <defs.h>
+#include <materials.h>
 //#include <textures.h>
 // #include <models.h> todo wtf how to do this?
 
@@ -85,7 +86,7 @@ int main()
           glEnable(GL_STENCIL_TEST);
      }
 
-     lightingShader = new Shader("lighting.vert.glsl", "lighting/lighting.frag.glsl");
+     lightingShader = new Shader("lighting/lighting.vert.glsl", "lighting/lighting.frag.glsl");
      lightCubeShader = new Shader("lightSource/lightSource.vert.glsl", "lightSource/lightSource.frag.glsl");
      Shader bloomShader("screen.vert.glsl", "effects/bloom/bloom.frag.glsl");
      blurShader = new Shader("screen.vert.glsl", "effects/bloom/blurBox.frag.glsl");
@@ -175,6 +176,7 @@ int main()
      lightingShader->setFloat("fogDistance", fogDistance);
      lightingShader->setFloat("maxFog", maxFog);
      setupMaterials();
+     lightingShader->setInt("materialID", MAT_WAXY);
 
      const float frustrumNear = 0.1f;
      const float frustrumFar = 100.0f;

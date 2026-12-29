@@ -18,6 +18,7 @@ Shader *vhsShader2 = nullptr;
 Shader *paniniShader = nullptr;
 // Shader *shadowDepthShader = nullptr;
 Shader *depthEdgeShader = nullptr;
+Shader *lightingShader = nullptr;
 
 unsigned int quadVAO;
 

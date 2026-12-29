@@ -23,6 +23,12 @@
 #include <imgui/backends/imgui_impl_opengl3.h>
 #define IMGUI_DISABLE_OBSOLETE_FUNCTIONS
 
+#include <glad.h>
+#include <GLFW/glfw3.h>
+
+#include <glm/glm.hpp>
+#include <glm/gtc/type_ptr.hpp>
+
 #include <camera.h>
 #include <config.h>
 #include <shaderclass.h>
@@ -297,13 +303,14 @@ void framebuffer_size_callback(GLFWwindow *window, int width, int height)
 void processInput(GLFWwindow *window)
 {
      bool escIsPressed = glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS;
+     bool altIsPressed = glfwGetKey(window, GLFW_KEY_LEFT_ALT) == GLFW_PRESS;
      int mouseState = glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT);
      bool locked = glfwGetInputMode(window, GLFW_CURSOR) == GLFW_CURSOR_DISABLED;
 
      static bool mouseWasPressed = false;
      static bool dragStartedOnSettings = false;
 
-     if (escIsPressed && locked)
+     if ((escIsPressed || altIsPressed) && locked)
      {
           glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
      }

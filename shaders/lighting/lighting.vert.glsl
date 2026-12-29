@@ -34,7 +34,10 @@ struct Material {
     vec3 objectColor;
 };
 
-uniform Material waxyThing;
+#define MAX_MATERIALS 8
+uniform Material materials[MAX_MATERIALS];
+uniform int materialID;
+
 uniform Light light;
 
 vec4 snap_to_position(vec4 base_position)
@@ -68,14 +71,14 @@ void main()
     //TODO fix ambient color. Lower opacity with mix()? to make shadows bluer use blending
     if (gouraud_diffuse) {
         diffuse *= attenuation;
-        vertexColor = (diffuse + ambientBrightness) * waxyThing.objectColor;
+        vertexColor = (diffuse + ambientBrightness) * materials[materialID].objectColor;
     }
 
     if (gouraud_specular){
         vec3 viewDir = normalize(viewPos - VertPos);
         vec3 reflectDir = reflect(-lightDir, norm);
-        float spec = pow(max(dot(viewDir, reflectDir), 0.0), waxyThing.shininess);
-        vec3 specular = waxyThing.specularStrength * spec * mix(light.color, waxyThing.specularColor.rgb, waxyThing.specularColor.a);
+        float spec = pow(max(dot(viewDir, reflectDir), 0.0), materials[materialID].shininess);
+        vec3 specular = materials[materialID].specularStrength * spec * mix(light.color, materials[materialID].specularColor.rgb, materials[materialID].specularColor.a);
         specular *= attenuation;
         vertexColor.rgb += specular;
     }
